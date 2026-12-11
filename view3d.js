@@ -51,16 +51,53 @@ window.View3D={create(api,host){
    for(const t of[[0,1,2],[0,2,3],[3,2,4],[3,4,5]])for(const k of t){pos.push(...p[k]);const c=p[k][1]>0?[0.42,0.5,0.4]:[0.52,0.58,0.42];col.push(...c)}}
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.position.set(MX+MW/2,0,MY+MH/2);scene.add(m)}
- // map texture (2D map without buildings)
+ // ---------- ground detail: tiling noise blended into the map colours (asphalt grain, grass tufts, large-scale variation) ----------
+ const noiseTex=(()=>{const N=512,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');const im=x.createImageData(N,N);
+  const H=(i,j,s)=>{const v=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return v-Math.floor(v)};
+  const vn=(u,v,f,s)=>{const X=u*f,Y=v*f,i=Math.floor(X),j=Math.floor(Y),fx=X-i,fy=Y-j,sx=fx*fx*(3-2*fx),sy=fy*fy*(3-2*fy);const m=f;const a=H(i%m,j%m,s),b=H((i+1)%m,j%m,s),c2=H(i%m,(j+1)%m,s),d=H((i+1)%m,(j+1)%m,s);return a+(b-a)*sx+(c2-a)*sy+(a-b-c2+d)*sx*sy};
+  for(let y=0;y<N;y++)for(let x2=0;x2<N;x2++){const u=x2/N,v=y/N;
+   const fine=vn(u,v,128,1)*0.5+vn(u,v,256,2)*0.5;// grain
+   const mid=vn(u,v,16,3)*0.6+vn(u,v,32,4)*0.4;// patches
+   const big=vn(u,v,4,5)*0.6+vn(u,v,8,6)*0.4;// large variation
+   const k=(y*N+x2)*4;im.data[k]=fine*255;im.data[k+1]=mid*255;im.data[k+2]=big*255;im.data[k+3]=255}
+  x.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t})();
+ function withDetail(mat){mat.onBeforeCompile=sh=>{sh.uniforms.detailMap={value:noiseTex};
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWPos;\nuniform sampler2D detailMap;').replace('#include <map_fragment>',`#include <map_fragment>
+   {vec2 p=vWPos.xz;float g1=texture2D(detailMap,p/9.0).r;float g2=texture2D(detailMap,p/2.3).r;float pm=texture2D(detailMap,p/70.0).g;float bg=texture2D(detailMap,p/900.0).b;
+    vec3 c=diffuseColor.rgb;float green=clamp((c.g-max(c.r,c.b))*9.0,0.0,1.0);float grey=1.0-green;float lum=dot(c,vec3(0.3,0.59,0.11));
+    float asphalt=grey*(0.88+0.16*g1+0.08*g2)*(0.94+0.12*pm);
+    float grass=(0.80+0.28*g2*g1+0.06*g1)*(0.88+0.24*pm);
+    float f=mix(asphalt,grass,green)*(0.95+0.1*bg);
+    // concrete aprons: slab joints every 5 m (anti-aliased, fade out in the distance)
+    float conc=grey*smoothstep(0.2,0.3,lum);vec2 q=p/5.0;vec2 gw=fwidth(q);vec2 gl=abs(fract(q-0.5)-0.5)/max(gw,vec2(1e-4));float line=1.0-min(min(gl.x,gl.y),1.0);
+    float fade=1.0-smoothstep(0.08,0.35,max(gw.x,gw.y));f*=1.0-conc*line*0.16*fade;f*=1.0-conc*0.05*(texture2D(detailMap,floor(q)/37.0).g-0.5);
+    diffuseColor.rgb=c*f;diffuseColor.rgb+=green*vec3(0.03,0.04,0.0)*(pm-0.5);}`)};return mat}
+ // outer countryside: grass with the same detail
+ outer.material=withDetail(new THREE.MeshLambertMaterial({color:new THREE.Color(0x8b9a5f)}));
+ // map texture (2D map without buildings) + a sharper texture for the airport core
  (async()=>{try{status('Karte wird gerendert …');const txt=await fetch(api.svgUrl).then(r=>r.text());const doc=new DOMParser().parseFromString(txt,'image/svg+xml');
   doc.querySelectorAll('g.sh,g.bd,g.fn,g.lts,.jw').forEach(e=>e.remove());doc.querySelectorAll('.twr').forEach(e=>e.parentNode&&e.parentNode.remove());
-  const maxT=renderer.capabilities.maxTextureSize;const big=(navigator.deviceMemory||8)>=8&&maxT>=8192;const TH=big?8192:4096,TW=Math.round(TH*MW/MH);
-  const svg=doc.documentElement;svg.setAttribute('width',TW);svg.setAttribute('height',TH);
-  const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)],{type:'image/svg+xml'}));
-  const img=new Image();img.src=url;await img.decode();const c=document.createElement('canvas');c.width=TW;c.height=TH;const x=c.getContext('2d');x.drawImage(img,0,0,TW,TH);URL.revokeObjectURL(url);
-  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;
-  const g=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({map:tex}));g.position.set(MX+MW/2,0,MY+MH/2);g.receiveShadow=true;scene.add(g);
-  ready.ground=true;status('')}catch(e){console.error(e);status('Karte konnte nicht gerendert werden')}})();
+  const maxT=renderer.capabilities.maxTextureSize;const big=(navigator.deviceMemory||8)>=8&&maxT>=8192;
+  const svg=doc.documentElement;
+  // tyre rubber on the touchdown zones, drawn on top of the map in world coordinates
+  const rubber=(x)=>{let seed=1;const R=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+   for(const r of Object.values(api.RW)){const nx=-r.dy,ny=r.dx;for(let k=0;k<260;k++){const s0=r.disp+120+Math.pow(R(),1.6)*850,len=15+R()*70,off=(R()-0.5)*r.w*0.55;
+    x.strokeStyle=`rgba(25,25,27,${0.05+R()*0.1})`;x.lineWidth=0.35+R()*1.1;x.beginPath();x.moveTo(r.end[0]+r.dx*s0+nx*off,r.end[1]+r.dy*s0+ny*off);x.lineTo(r.end[0]+r.dx*(s0+len)+nx*(off+(R()-0.5)*0.8),r.end[1]+r.dy*(s0+len)+ny*(off+(R()-0.5)*0.8));x.stroke()}}};
+  const raster=async(vx,vy,vw,vh,px)=>{svg.setAttribute('viewBox',`${vx} ${vy} ${vw} ${vh}`);const W=Math.round(px*Math.min(1,vw/vh)),H=Math.round(px*Math.min(1,vh/vw));svg.setAttribute('width',W);svg.setAttribute('height',H);
+   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(doc)],{type:'image/svg+xml'}));const img=new Image();img.src=url;await img.decode();
+   const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0,W,H);URL.revokeObjectURL(url);
+   x.setTransform(W/vw,0,0,H/vh,-vx*W/vw,-vy*H/vh);rubber(x);
+   const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;return tex};
+  const t1=await raster(MX,MY,MW,MH,big?6144:4096);
+  const g=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH).rotateX(-Math.PI/2),withDetail(new THREE.MeshLambertMaterial({map:t1})));g.position.set(MX+MW/2,0,MY+MH/2);g.receiveShadow=true;scene.add(g);
+  ready.ground=true;status('');
+  // sharp core (terminals, aprons, central runways): about 0.3 m per pixel on capable devices
+  const CX=-500,CY=-1150,CW=2500,CH=2700;
+  const t2=await raster(CX,CY,CW,CH,big?8192:4096);
+  const m2=withDetail(new THREE.MeshLambertMaterial({map:t2,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+  const g2=new THREE.Mesh(new THREE.PlaneGeometry(CW,CH).rotateX(-Math.PI/2),m2);g2.position.set(CX+CW/2,0.02,CY+CH/2);g2.receiveShadow=true;scene.add(g2)
+  }catch(e){console.error(e);status('Karte konnte nicht gerendert werden')}})();
 
  // ---------- buildings, tower, windsocks, PAPI ----------
  const BCOL={term:[0xc9cdd0,0x8c9eac],glass:[0xb5bec5,0x6f8ba2],office:[0xbfc2c5,0xc9c2b2],ware:[0xd9d5ca,0xc9c1b0],util:[0xc9c4ba,0xb6ae9f],util_red:[0xc45a4f,0xb04d43],park:[0x9c9ea0,0x8b8d8f],hangar_alu:[0xc9cdd1,0xaeb4ba],hangar_beige:[0xdcd6c9,0xcbc2ad],hangar_white:[0xe8eaec,0xd5d8db],hangar_blue:[0x86a0b9,0x6d87a1]};
