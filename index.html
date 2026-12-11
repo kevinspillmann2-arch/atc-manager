@@ -465,6 +465,9 @@ function initParked(){for(const s of STANDS){if(!usable(s)||Math.random()>0.6)co
 function spawnDep(s){
  const a=s.acft;a.sch=s;a.num=s.num;a.cs=a.al.c+a.num;a.dest=s.dest;a.kind='dep';a.act=true;a.st='atStand';a.booked=false;
  a.rwy=catN(a.T.cat)>=3?'16':(WEST.has(a.dest)?'28':'16');
+ if(a.stand.kind!=='GATE'){// remote stand: taxi out under own power, no pushback
+  const[dx,dy]=dir(a.h);a.remote=true;a.st='pushed';a.startup=0;a.node=nearestNode(a.x+dx*(a.T.L*0.5+35),a.y+dy*(a.T.L*0.5+35),offRw);
+  request(a,'taxi',`Zurich Tower, ${csTxt(a)}, stand ${a.stand.short}, ${a.type}, request startup and taxi, destination ${D[a.dest][0]}.`,`Zurich Tower, ${spoken(a)}, stand ${a.stand.short}, request start up and taxi.`);return}
  request(a,'push',`Zurich Tower, ${csTxt(a)}, stand ${a.stand.short}, ${a.type}, request startup and pushback, destination ${D[a.dest][0]}.`,`Zurich Tower, ${spoken(a)}, stand ${a.stand.short}, request start up and push back.`)}
 function spawnArr(s){
  if(AC.some(a=>a.st==='final'&&a.d>10*NM-5.2*NM))return false;
@@ -608,7 +611,8 @@ function cmd(a,c,arg={}){
  const rwOK=r=>!r||r===a.rwy;
  switch(c){
  case 'startup':if(a.st!=='atStand')return unable();a.started=true;say('Startup approved','Start up approved');break;
- case 'push':if(a.st!=='atStand')return unable(a.kind==='arr'?'we are inbound':'');
+ case 'push':if(a.remote&&a.st==='pushed'){pilot(a,`No pushback required, we can taxi out from stand ${a.stand?.short||''}, ${cs}.`,`No push back required, ${sp}.`);return false}
+  if(a.st!=='atStand')return unable(a.kind==='arr'?'we are inbound':'');
   if(arg.face==null){const o=pushOpts(a);a.req='pushdir';pilot(a,`Say push direction, facing ${o[0].name} or facing ${o[1].name}, ${cs}?`,`Say push direction, facing ${o[0].name} or ${o[1].name}, ${sp}?`);dirty();return true}
   {const o=pushOpts(a);const best=Math.min(...o.map(x=>Math.abs(ad(x.fh,arg.face))));if(best>60){pilot(a,`Unable to face ${cardOf(arg.face)} from this stand, facing ${o[0].name} or ${o[1].name} possible, ${cs}.`,`Unable, facing ${o[0].name} or ${o[1].name} possible, ${sp}.`);return false}}
   startPush(a,arg.face);say(`Pushback and startup approved${arg.faceTxt?(arg.faceTxt.startsWith('tail')?', ':', facing ')+arg.faceTxt:''}`,`Push back and start up approved${arg.faceTxt?(arg.faceTxt.startsWith('tail')?', ':', facing ')+arg.faceTxt:''}`);break;
@@ -617,7 +621,7 @@ function cmd(a,c,arg={}){
   if(a.kind==='dep'){if(!['pushed','taxi','stopped','holdCross','holdTwy','push'].includes(a.st))return unable(a.st==='atStand'?'request pushback first':'');
    if(arg.rwy&&DEPS.includes(arg.rwy))a.rwy=arg.rwy;else if(arg.rwy&&arg.rwy!==a.rwy)return unable(`runway ${arg.rwy} not in use for departure`);
    if(a.st==='push'){a.pendTaxi=arg;say(`Will taxi after push`);return true}
-   if(!planTaxi(a,arg))return taxiFail(a,arg);a.req=null;if(a.st==='pushed'&&a.startup){a.planned=true}else a.st='taxi';
+   if(!planTaxi(a,arg))return taxiFail(a,arg);a.req=null;if(a.remote&&a.stand){a.stand.occ=null;a.stand=null}if(a.st==='pushed'&&a.startup){a.planned=true}else a.st='taxi';
    say(`Taxi to holding point runway ${a.rwy} via ${routeTxt(a).join(' ')}${(arg.holdShort||[]).length?', hold short '+arg.holdShort.map(x=>RW[x]?'runway '+x:x).join(' '):''}`,`Taxi to holding point runway ${digSp(a.rwy)} via ${routeTxt(a).map(twSp).join(', ')}`)}
   else{if(!['vacated','taxi','stopped','holdCross','holdTwy','vacating'].includes(a.st))return unable();if(a.st==='vacating'){a.pendTaxi=arg;say('Will call vacated');return true}
    if(!planTaxi(a,arg))return taxiFail(a,arg);a.req=null;a.st='taxi';say(`Taxi to stand ${a.stand.short} via ${routeTxt(a).join(' ')}`,`Taxi to stand ${twSp(a.stand.short)} via ${routeTxt(a).map(twSp).join(', ')}`)}
@@ -833,10 +837,10 @@ const ST={atStand:'AM STAND',push:'PUSHBACK',pushed:'PUSH FERTIG',taxi:'ROLLT',s
 const REQ={pushdir:'Wartet auf Push-Richtung (facing …)',push:'Bittet um Startup und Pushback',taxi:'Bittet um Rollfreigabe',taxiIn:'Bittet um Rollfreigabe zum Stand',dep:'Startbereit am Rollhalt',cross:'Bittet um Kreuzen der Piste',twy:'Hält vor Rollweg, wartet',land:'Wartet auf Landefreigabe',freq:'Will zu Departure wechseln'};
 function colOf(a){const s=a.st;if(a.kind==='dep'){if(['atStand','push','pushed'].includes(s))return'cD';if(['taxi','stopped','holdCross','holdTwy','holdDep'].includes(s))return'cT';return'cO'}if(['final','rollout','ga'].includes(s))return'cL';return'cT'}
 function stripHTML(a){const kt=Math.round(Math.abs(a.v)/KT),ft=Math.round(ELEV+a.alt);
- let l2='';if(a.kind==='dep'){const loc=a.st==='atStand'?a.stand?.short:(a.routeNames&&a.routeNames.length&&a.path?a.routeNames.at(-1):'');l2=`${loc?loc+' → ':''}RWY ${a.rwy} · ${kt} KT · ${ft} FT`}
+ let l2='';if(a.kind==='dep'){const loc=(a.st==='atStand'||a.remote&&a.stand)?a.stand?.short:(a.routeNames&&a.routeNames.length&&a.path?a.routeNames.at(-1):'');l2=`${loc?loc+' → ':''}RWY ${a.rwy} · ${kt} KT · ${ft} FT`}
  else if(a.st==='final')l2=`FINAL 14 · ${(a.d/NM).toFixed(1)} NM · ${kt} KT · ${ft} FT${a.clr?' · ✓LDG':''}`;else l2=`→ ${a.stand?.kind||''} ${a.stand?.short||''} · ${kt} KT · ${ft} FT`;
  const rt=a.kind==='dep'?`LSZH→${D[a.dest][1]}`:`${D[a.orig][1]}→LSZH`;
- return `<div class="sp ${a.kind}${a.req?' rq':''}${a===sel?' sel':''}" data-id="${a.id}"><b>${esc(a.cs)}</b><span class="t">${a.type}</span><span class="t${a.T.wk!=='M'?' h':''}">${a.T.wk}</span>${a.kind==='dep'?`<span class="t">${a.rwy}</span>`:''} ${a.req?'⚑':''}<div class="l2">${esc(ST[a.st]||a.st)} · ${rt}</div><div class="l2">${esc(l2)}</div></div>`}
+ return `<div class="sp ${a.kind}${a.req?' rq':''}${a===sel?' sel':''}" data-id="${a.id}"><b>${esc(a.cs)}</b><span class="t">${a.type}</span><span class="t${a.T.wk!=='M'?' h':''}">${a.T.wk}</span>${a.kind==='dep'?`<span class="t">${a.rwy}</span>`:''} ${a.req?'⚑':''}<div class="l2">${esc(a.remote&&a.st==='pushed'&&a.stand?'AM STAND (AUSSEN)':ST[a.st]||a.st)} · ${rt}</div><div class="l2">${esc(l2)}</div></div>`}
 function strips(){const cols={cD:[],cT:[],cO:[],cL:[]};for(const a of AC)if(a.act)cols[colOf(a)].push(a);
  for(const k in cols){cols[k].sort((x,y)=>(y.req?1:0)-(x.req?1:0)||(x.d||0)-(y.d||0));$(k).innerHTML=cols[k].map(stripHTML).join('')}}
 function schedule(){
@@ -890,7 +894,7 @@ if(innerWidth<1100)showTab('pStr');else $('pSel').classList.remove('tabhide');
 
 // ================= help =================
 const HELP=[
-['Startup & Pushback',[['(Rufzeichen), start up approved','Triebwerke anlassen erlaubt'],['…, pushback approved facing east / tail west','Pushback – die Richtung ist Pflicht'],['…, stand by','Pilot wartet (keine Strafe für kurze Zeit)']]],
+['Startup & Pushback',[['(Rufzeichen), start up approved','Triebwerke anlassen erlaubt'],['…, pushback approved facing east / tail west','Pushback – die Richtung ist Pflicht (nur an Gates mit Fluggastbrücke; auf Aussenstandplätzen rollen die Flugzeuge selbst hinaus und fragen direkt nach der Rollfreigabe)'],['…, stand by','Pilot wartet (keine Strafe für kurze Zeit)']]],
 ['Rollen',[['…, taxi to holding point runway 16 via E B','Rollen zum Rollhalt – die Route ist Pflicht und wird genau in dieser Reihenfolge abgefahren'],['…, cleared gate A09 via H J A','Ankunft zum Gate über die genannten Rollwege'],['…, taxi runway 28 via LINK 3 A, hold short of runway 16','Mit Haltepunkt vor einer Piste'],['…, taxi to stand A09 via H J','Ankunft zum Stand (anderer Stand möglich)'],['…, hold position','Sofort anhalten'],['…, continue taxi','Weiterrollen'],['…, hold short of runway 28 / hold short of B','Vor Piste oder Rollweg halten'],['…, cross runway 28','Piste kreuzen'],['…, expedite crossing runway 28','Zügig kreuzen'],['…, expedite taxi / taxi slower','Rollgeschwindigkeit'],['…, give way to Swiss 123','Anderem Verkehr Vortritt lassen'],['…, follow Edelweiss 45','Hinter anderem Flugzeug herrollen']]],
 ['Line-up & Start',[['…, line up and wait runway 28','Auf die Piste rollen und warten'],['…, behind landing A320, line up and wait runway 16, behind','Bedingte Freigabe'],['…, line up runway 16, be ready for immediate departure','Line-up zügig'],['…, wind 140 degrees 6 knots, runway 28, cleared for takeoff','Startfreigabe'],['…, hold position, cancel takeoff','Startfreigabe zurückziehen'],['…, stop immediately','Startabbruch während des Startlaufs'],['…, contact departure 125.955','Übergabe an Departure']]],
 ['Anflug & Landung',[['…, continue approach','Anflug fortsetzen'],['…, runway 14, cleared to land','Landefreigabe'],['…, reduce final approach speed','Langsamer im Endanflug'],['…, maintain 160 knots until 4 miles','Geschwindigkeit halten'],['…, go around','Durchstarten'],['…, vacate via H2 / vacate second right','Abrollweg wählen'],['…, expedite vacating','Piste schneller verlassen'],['…, contact ground 121.905','Übergabe an Ground']]],
