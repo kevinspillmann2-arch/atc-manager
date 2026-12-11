@@ -83,6 +83,9 @@ input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);b
 <div id="tabs"><button data-t="pStr" class="on">Streifen</button><button data-t="pSch">Flugplan</button><button data-t="pSel">Flugzeug</button><button data-t="pRad">Funk</button></div>
 
 <style>
+#nato{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:1px 8px;padding:6px 10px;border-top:1px solid var(--line);font:500 11.5px/1.5 var(--mono);color:var(--mute)}
+#nato b{color:var(--ink);display:inline-block;width:1.4em}
+@media(max-width:1099px){#pStr .bd{max-height:none}}
 .cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .col{border-inline-end:1px solid var(--line);min-height:70px}
 .col:last-child{border:0}
@@ -102,7 +105,7 @@ input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);b
 <div class="col"><h3>TAXI</h3><div id="cT"></div></div>
 <div class="col"><h3>TAKEOFF</h3><div id="cO"></div></div>
 <div class="col"><h3>LANDING</h3><div id="cL"></div></div>
-</div></div></section>
+</div></div><div id="nato"><span><b>A</b>Alfa</span><span><b>B</b>Bravo</span><span><b>C</b>Charlie</span><span><b>D</b>Delta</span><span><b>E</b>Echo</span><span><b>F</b>Foxtrot</span><span><b>G</b>Golf</span><span><b>H</b>Hotel</span><span><b>I</b>India</span><span><b>J</b>Juliett</span><span><b>K</b>Kilo</span><span><b>L</b>Lima</span><span><b>M</b>Mike</span><span><b>N</b>November</span><span><b>O</b>Oscar</span><span><b>P</b>Papa</span><span><b>Q</b>Quebec</span><span><b>R</b>Romeo</span><span><b>S</b>Sierra</span><span><b>T</b>Tango</span><span><b>U</b>Uniform</span><span><b>V</b>Victor</span><span><b>W</b>Whiskey</span><span><b>X</b>X-ray</span><span><b>Y</b>Yankee</span><span><b>Z</b>Zulu</span><span><b>0</b>Zero</span><span><b>1</b>One</span><span><b>2</b>Two</span><span><b>3</b>Tree</span><span><b>4</b>Four</span><span><b>5</b>Fife</span><span><b>6</b>Six</span><span><b>7</b>Seven</span><span><b>8</b>Eight</span><span><b>9</b>Niner</span></div></section>
 
 <section class="pnl" id="pSch"><h2>FLUGPLAN<i>▾</i></h2><div class="bd"><div class="cols" style="grid-template-columns:1fr 1fr">
 <div class="col"><h3>DEPARTURES</h3><div id="sD"></div></div>
@@ -445,7 +448,15 @@ function makeAC(al,type,o={}){
  const a={id:++uid,al,type,T:TYPES[type],x:0,y:0,h:0,v:0,alt:0,act:false,st:'parked',el:null,tag:null,path:null,holds:{},voice:rnd(['buttery','airy','glassy','rounded']),spd:1,...o};
  const g=document.createElementNS(NS,'g');g.innerHTML=`<ellipse rx="${a.T.S*0.36}" ry="${a.T.L*0.42}" fill="#000" opacity="0"/><g>${shape(type,al.col)}</g><circle r="${a.T.L*0.72}" fill="none" stroke="#33e6ff" stroke-width="2" opacity="0"/>`;
  $('acs').appendChild(g);a.el=g;a._dz=1;return a}
-function draw(a){
+function drawTug(a){
+ const show=a.st==='pushwait'||a.st==='push'||(a.tugOff&&simT-a.tugOff<14);
+ if(!show){if(a.tugEl){a.tugEl.remove();a.tugEl=null}return}
+ if(!a.tugEl){a.tugEl=document.createElementNS(NS,'g');a.tugEl.innerHTML='<path d="M0 -1.5L0 -5" stroke="#333" stroke-width=".5"/><rect x="-1.5" y="-10.5" width="3" height="5.6" rx=".6" fill="#f2c20f" stroke="#6b5a00" stroke-width=".25"/><rect x="-1.1" y="-9.6" width="2.2" height="1.5" fill="#26333d"/>';$('acs').appendChild(a.tugEl)}
+ const[dx,dy]=dir(a.h);let nx=a.x+dx*a.T.L*0.5,ny=a.y+dy*a.T.L*0.5,h=a.h,op=1;
+ if(a.st==='pushwait'){const t=clamp((a.pushT-simT)/10,0,1);nx+=dx*40*t;ny+=dy*40*t;if(t>0.05)h=nrm(a.h+180*0)}
+ if(a.st==='pushed'||a.tugOff&&a.st!=='push'&&a.st!=='pushwait'){const t=(simT-a.tugOff)/14;const[px,py]=dir(nrm(a.h+40));nx+=dx*6*t+px*30*t;ny+=dy*6*t+py*30*t;h=nrm(a.h+40);op=1-t}
+ a.tugEl.setAttribute('transform',`translate(${nx.toFixed(2)} ${ny.toFixed(2)}) rotate(${h.toFixed(1)}) scale(${Math.max(1,9/(a.T.L*cam.s)).toFixed(2)})`);a.tugEl.setAttribute('opacity',Math.max(0,op).toFixed(2))}
+function draw(a){drawTug(a);
  const g=a.el;const air=a.alt>5;const off=air?Math.min(a.alt*FT*0.22,140):0;
  const minPx=air?18:a.act?9:0;const sc=Math.max(1,minPx/(a.T.L*cam.s))*(air?1+Math.min(a.alt,4000)/10000:1);
  g.setAttribute('transform',`translate(${a.x.toFixed(2)} ${a.y.toFixed(2)})`);
@@ -484,7 +495,7 @@ function pushOpts(a){const s=a.stand;const[dx,dy]=dir(s.h);const back=a.T.L*0.55
  return[1,-1].map(side=>{const E=[C[0]+(-dy)*side*a.T.L*0.45,C[1]+(dx)*side*a.T.L*0.45];const fh=brg(E[0],E[1],C[0],C[1]);return{side,E,C,fh,name:cardOf(fh)}})}
 function startPush(a,face){
  const o=pushOpts(a).sort((x,y)=>Math.abs(ad(x.fh,face))-Math.abs(ad(y.fh,face)))[0];
- const s=a.stand;a.push=bez([a.x,a.y],o.C,o.E,16);a.pi=0;a.st='push';s.occ=null;a.stand=null;a.req=null;return o}
+ const s=a.stand;a.push=bez([a.x,a.y],o.C,o.E,24);a.pi=0;a.pv=0;a.st='pushwait';a.pushT=simT+18+Math.random()*14;a.pushStand=s;a.req=null;return o}
 function taxiEnds(a,opt={}){
  let from=(a.path&&!['vacated','pushed','push','atStand'].includes(a.st))?nearestNode(a.x,a.y,offRw):a.node;if(from==null||from<0)from=nearestNode(a.x,a.y,offRw);
  let to,tail=[];
@@ -514,21 +525,40 @@ function condOK(a){const c=a.luCond;if(!c)return true;if(!c.act||c.st==='gone')r
 function moveAlong(a,dt){
  const P=a.path;if(!P||a.seg>=P.length-1){a.v=0;return 'end'}
  const T=a.T;let vmax=(a.st==='lineup'?(a.imm?16:12):T.tx*(a.spd||1))*KT;if(a.seg>=a.tailFrom)vmax=Math.min(vmax,a.kind==='arr'?6*KT:12*KT);
- const acc=0.6*(a.spd>1?1.3:1),dec=1.1;let look=0,lim=vmax,px=a.x,py=a.y;
+ const acc=(T.wide?0.3:0.45)*(a.spd>1?1.3:1),dec=0.7;let look=0,lim=vmax,px=a.x,py=a.y;
  for(let i=a.seg+1;i<P.length&&look<260;i++){look+=Math.hypot(P[i][0]-px,P[i][1]-py);px=P[i][0];py=P[i][1];
   let vt=Infinity;const h=a.holds[i];if(h&&!holdCleared(a,h))vt=0;if(i===P.length-1)vt=0;
   if(i<P.length-1){const a1=brg(P[i-1][0],P[i-1][1],P[i][0],P[i][1]),a2=brg(P[i][0],P[i][1],P[i+1][0],P[i+1][1]);const tn=Math.abs(ad(a2,a1));if(tn>25)vt=Math.min(vt,tn>70?7*KT:10*KT)}
   if(vt<Infinity)lim=Math.min(lim,Math.max(vt===0&&i===P.length-1?1.2:0,Math.sqrt(vt*vt+2*dec*Math.max(0,look-(vt===0&&i!==P.length-1?2:0)))))}
- const blk=blocked(a);if(blk){lim=0;a.blk=blk}else a.blk=null;
- if(a.v<lim)a.v=Math.min(lim,a.v+acc*dt);else a.v=Math.max(lim,a.v-dec*1.6*dt);
+ const blk=blocked(a);if(blk){lim=0;a.blk=blk;a.blkWhy=''}else{a.blk=null;const cf=rightOfWay(a);if(cf){lim=Math.min(lim,Math.sqrt(2*dec*Math.max(0,cf.stop)));if(cf.stop<6){a.blk=cf.o;a.blkWhy=cf.why}}else a._yield=null}
+ if(a.v<lim){if(a.v<0.2&&(a.spool=(a.spool||0)+dt)<(T.wide?5:3.5)){}else a.v=Math.min(lim,a.v+acc*dt)}else a.v=Math.max(lim,a.v-(lim<0.2&&a.v>2?1.6:1.1)*dt);
  if(a.seg===P.length-2&&Math.hypot(P.at(-1)[0]-a.x,P.at(-1)[1]-a.y)<1.5){a.x=P.at(-1)[0];a.y=P.at(-1)[1];a.seg++;a.v=0;return 'end'}
- if(a.v<0.05&&lim<0.05){a.v=0;const h=a.holds[a.seg+1];if(h&&!holdCleared(a,h)&&Math.hypot(P[a.seg+1][0]-a.x,P[a.seg+1][1]-a.y)<4)return 'hold';return 'wait'}
+ if(a.v<0.05&&lim<0.05){a.v=0;a.spool=0;const h=a.holds[a.seg+1];if(h&&!holdCleared(a,h)&&Math.hypot(P[a.seg+1][0]-a.x,P[a.seg+1][1]-a.y)<4)return 'hold';return 'wait'}
  let m=a.v*dt;
  while(m>0&&a.seg<P.length-1){const t=P[a.seg+1];const d=Math.hypot(t[0]-a.x,t[1]-a.y);
   if(d<=m){a.x=t[0];a.y=t[1];m-=d;a.seg++;const h=a.holds[a.seg];if(h&&!holdCleared(a,h)){a.v=0;return 'hold'}if(h)h.done=true}
   else{a.x+=(t[0]-a.x)/d*m;a.y+=(t[1]-a.y)/d*m;m=0}}
  if(a.seg<P.length-1){const t=P[a.seg+1];if(Math.hypot(t[0]-a.x,t[1]-a.y)>0.5){const th=brg(a.x,a.y,t[0],t[1]);const rate=Math.max(12,a.v*3);a.h=nrm(a.h+clamp(ad(th,a.h),-rate*dt,rate*dt))}}
  return a.seg>=P.length-1?'end':'move'}
+function aheadPts(a,maxD){const P=a.path;if(!P||a.seg==null)return[];const out=[];let d=0,q=[a.x,a.y];for(let i=a.seg+1;i<P.length&&d<maxD;i++){d+=dist(q,P[i]);q=P[i];out.push([q[0],q[1],d])}return out}
+const MOVING=new Set(['taxi','lineup','vacating','push']);
+function rightOfWay(a){
+ const mine=aheadPts(a,170);if(!mine.length)return null;let best=null;
+ for(const o of AC){if(o===a||!o.act||o.alt>30||!MOVING.has(o.st))continue;if(Math.hypot(o.x-a.x,o.y-a.y)>360)continue;
+  const[dx,dy]=dir(a.h);const rx=o.x-a.x,ry=o.y-a.y;
+  if(Math.abs(ad(o.h,a.h))<35&&rx*dx+ry*dy>0)continue;// following: handled by spacing
+  const theirs=o.st==='push'?[[o.x,o.y,0]]:aheadPts(o,170);if(!theirs.length)continue;
+  const r=(a.T.S+o.T.S)*0.4+10;let hit=null;
+  for(const p of mine){for(const q of theirs){if(Math.hypot(p[0]-q[0],p[1]-q[1])<r){hit=[p[2],q[2]];break}}if(hit)break}
+  if(!hit)continue;const[dA,dB]=hit;let yieldMe,why='';
+  if(o._yield===a)yieldMe=false;
+  else if(dB<o.T.L*0.5+12&&o.v>0.3){yieldMe=true;why='Verkehr auf der Kreuzung'}
+  else if(dA<a.T.L*0.5+12&&a.v>0.3)yieldMe=false;
+  else if(o.st==='push'){yieldMe=true;why='Pushback'}
+  else if(o.v<0.2&&o.blk){yieldMe=false}
+  else{const rb=ad(brg(a.x,a.y,o.x,o.y),a.h);if(rb>20&&rb<160){yieldMe=true;why='Rechtsvortritt'}else if(rb<-20&&rb>-160)yieldMe=false;else{yieldMe=dA>dB||(dA===dB&&a.id>o.id);why='Gegenverkehr'}}
+  if(yieldMe){const stop=dA-(a.T.L*0.5+o.T.S*0.5+14);if(!best||stop<best.stop)best={o,stop,why}}}
+ a._yield=best?best.o:null;return best}
 function blocked(a){
  const[dx,dy]=dir(a.h);
  if(a.give){const o=a.give;if(!o.act||o.alt>30){a.give=null}else{const rx=o.x-a.x,ry=o.y-a.y,dd=Math.hypot(rx,ry);const ahead=rx*dx+ry*dy;
@@ -540,10 +570,10 @@ function blocked(a){
  return null}
 
 // ================= flight phases =================
-function startRoll(a){a.st='roll';a.req=null;a.h=RW[a.rwy].h;dirty()}
+function startRoll(a){a.st='roll';a.req=null;a.h=RW[a.rwy].h;a.rollT0=simT;dirty()}
 function goAround(a,why,strike){a.st='ga';a.clr=false;a.req=null;if(why)log('Durchstarten – '+why,'w',a.cs);G.ga++;if(!strike)G.score-=50;if(strike)incident(`${a.cs} musste durchstarten: ${why}`);if(a.stand){a.stand.res=false;a.stand=null}if(a.sch)a.sch.stat='ga';dirty()}
 function incident(t){G.inc++;G.score-=200;log('Zwischenfall: '+t,'w','⚠');if(G.inc>=3)end('Drei Zwischenfälle – die Schicht wird abgelöst.')}
-function finish(a,txt){a.act=false;a.el.remove();if(a.tag)a.tag.remove();a.tag=null;AC=AC.filter(x=>x!==a);if(sel===a)select(null);if(txt)log(txt,'sys');dirty()}
+function finish(a,txt){a.act=false;a.el.remove();if(a.tugEl){a.tugEl.remove();a.tugEl=null}if(a.tag)a.tag.remove();a.tag=null;AC=AC.filter(x=>x!==a);if(sel===a)select(null);if(txt)log(txt,'sys');dirty()}
 function occupants(r,me){return AC.filter(o=>o!==me&&o.act&&o.alt<60&&inRect(r,o.x,o.y))}
 function chooseExit(a){const r=RW[LAND];const T=a.T;const vEx=e=>(e.ang<50?15:7);
  const feasible=e=>e.s-a.s>=(a.v*a.v-vEx(e)**2)/(2*T.dec*(a.expVac?1.35:1.1));
@@ -561,9 +591,9 @@ function step(dt){
    if(a.d<2*NM&&!a.clr&&!a.warned2){a.warned2=1;request(a,'land',`${csTxt(a)}, 2 miles final runway 14.`,`${spoken(a)}, two miles final.`)}
    if(a.d<1000&&!a.clr){goAround(a,'keine Landefreigabe');pilot(a,`Going around, no landing clearance, ${csTxt(a)}.`,`Going around, ${spoken(a)}.`);break}
    if(a.d<550){const occ=occupants(RW[LAND],a);if(occ.length){goAround(a,`Piste 14 besetzt (${occ[0].cs})`,true);pilot(a,`Going around, runway occupied, ${csTxt(a)}.`,`Going around, runway occupied, ${spoken(a)}.`);break}}
-   if(a.d<=-380){a.st='rollout';a.alt=0;a.v=(T.app-3)*KT;a.s=380;chooseExit(a);dirty()}
+   if(a.d<=-380){a.st='rollout';a.alt=0;a.v=(T.app-3)*KT;a.s=380;a.tdT=simT;chooseExit(a);dirty()}
    break}
-  case 'rollout':{const r=RW[LAND];const rem=a.exit.s-a.s;const need=rem>1?(a.v*a.v-a.vex*a.vex)/(2*rem):T.dec;a.v=Math.max(a.vex,a.v-clamp(need,0,T.dec*1.35)*dt);a.s+=a.v*dt;a.x=r.thr[0]+r.dx*a.s;a.y=r.thr[1]+r.dy*a.s;a.h=r.h;
+  case 'rollout':{const r=RW[LAND];const rem=a.exit.s-a.s;const need=rem>1?(a.v*a.v-a.vex*a.vex)/(2*rem):T.dec;a.v=Math.max(a.vex,a.v-clamp(need,0,T.dec*1.35)*Math.min(1,0.35+(simT-(a.tdT||0))/4)*dt);a.s+=a.v*dt;a.x=r.thr[0]+r.dx*a.s;a.y=r.thr[1]+r.dy*a.s;a.h=r.h;
    if(a.s>=a.exit.s){const p=route(a.exit.next,nearestNode(a.stand.p[0],a.stand.p[1],offRw),{forbid:r.pair})||[a.exit.next];
     const full=[a.exit.node,...p];let k=full.length-1;for(let i=1;i<full.length;i++){const e=edgeOf(full[i-1],full[i]);if(!e||!e.z.includes(r.pair)){k=i-1;break}}if(k<1)k=Math.min(1,full.length-1);
     const pts=full.slice(0,k+1).map(i=>[...Nn[i]]);pts.unshift([a.x,a.y]);a.path=pts;a.seg=0;a.holds={};a.tailFrom=999;a.node=full[k];a.st='vacating';a.exitName=a.exit.name||'';dirty()}
@@ -571,10 +601,13 @@ function step(dt){
   case 'vacating':{if(moveAlong(a,dt)==='end'){a.v=0;a.st='vacated';a.curZones=[];G.score+=20;
     if(a.pendTaxi){const pt=a.pendTaxi;a.pendTaxi=null;if(planTaxi(a,pt)){a.st='taxi';pilot(a,`Runway vacated via ${a.exitName}, ${csTxt(a)}.`,`Runway vacated, ${spoken(a)}.`);dirty();break}}
     request(a,'taxiIn',`${csTxt(a)}, runway 14 vacated via ${a.exitName}, request taxi to stand ${a.stand.short}.`,`${spoken(a)}, runway vacated via ${a.exitName}, request taxi.`)}break}
-  case 'push':{const i=Math.min(a.push.length-1,Math.floor(a.pi));const tgt=a.push[i];const d=dist(tgt,[a.x,a.y]);const mv=Math.min(d,1.6*dt);
-   if(d>0.01){const bh=brg(a.x,a.y,tgt[0],tgt[1]);a.h=nrm(bh+180);a.x+=(tgt[0]-a.x)/d*mv;a.y+=(tgt[1]-a.y)/d*mv}if(d<0.3)a.pi++;a.v=-1.6;
-   if(a.pi>=a.push.length){a.v=0;a.st='pushed';a.node=nearestNode(a.x,a.y,offRw);a.startup=simT+30;if(a.pendTaxi){if(planTaxi(a,a.pendTaxi))a.planned=true;a.pendTaxi=null}dirty()}break}
-  case 'pushed':if(a.startup&&simT>a.startup){a.startup=0;if(!a.planned)request(a,'taxi',`${csTxt(a)}, ready for taxi, runway ${a.rwy}.`,`${spoken(a)}, ready for taxi.`)}
+  case 'pushwait':if(simT>=a.pushT){a.st='push';if(a.pushStand){a.pushStand.occ=null;a.pushStand=null}a.stand=null;dirty()}break;
+  case 'push':{let rem=0,q=[a.x,a.y];for(let k=Math.floor(a.pi);k<a.push.length;k++){rem+=dist(q,a.push[k]);q=a.push[k]}
+   const vt=Math.min(1.4,Math.sqrt(2*0.12*rem)+0.03);a.pv+=clamp(vt-a.pv,-0.2*dt,0.1*dt);let mv=a.pv*dt;
+   while(mv>0&&a.pi<a.push.length){const tgt=a.push[Math.floor(a.pi)];const d=dist(tgt,[a.x,a.y]);if(d<=mv){a.x=tgt[0];a.y=tgt[1];mv-=d;a.pi=Math.floor(a.pi)+1}else{const bh=brg(a.x,a.y,tgt[0],tgt[1]);a.h=nrm(a.h+clamp(ad(nrm(bh+180),a.h),-6*dt,6*dt));a.x+=(tgt[0]-a.x)/d*mv;a.y+=(tgt[1]-a.y)/d*mv;mv=0}}
+   a.v=-a.pv;
+   if(a.pi>=a.push.length||rem<0.4){a.v=0;a.pv=0;a.st='pushed';a.tugOff=simT;a.node=nearestNode(a.x,a.y,offRw);a.startup=simT+45+Math.random()*30;if(a.pendTaxi){if(planTaxi(a,a.pendTaxi))a.planned=true;a.pendTaxi=null}dirty()}break}
+  case 'pushed':if(a.startup&&simT>a.startup){a.startup=0;if(!a.planned)request(a,'taxi',`${csTxt(a)}, push and start complete, ready for taxi, runway ${a.rwy}.`,`${spoken(a)}, ready for taxi.`)}
    if(a.planned&&!a.startup){a.st='taxi';a.planned=false;dirty()}break;
   case 'taxi':case 'lineup':{const r=moveAlong(a,dt);
    if(r==='hold'){const h=a.holds[a.seg]||a.holds[a.seg+1];
@@ -586,7 +619,7 @@ function step(dt){
    if(a.kind==='dep'&&a.luOK&&a.st==='taxi'&&inRect(RW[a.rwy],a.x,a.y,-10))a.st='lineup';break}
   case 'holdDep':if(a.luOK&&condOK(a)){a.st='lineup';dirty()}break;
   case 'lined':if(a.toOK)startRoll(a);break;
-  case 'roll':{const r=RW[a.rwy];a.v+=T.acc*(1-0.3*a.v/(T.vr*KT))*dt;const[dx,dy]=dir(a.h);a.x+=dx*a.v*dt;a.y+=dy*a.v*dt;
+  case 'roll':{const r=RW[a.rwy];a.v+=T.acc*(1-0.3*a.v/(T.vr*KT))*clamp((simT-(a.rollT0||0))/7,0.12,1)*dt;const[dx,dy]=dir(a.h);a.x+=dx*a.v*dt;a.y+=dy*a.v*dt;
    const ahead=AC.find(o=>o!==a&&o.act&&o.alt<60&&inRect(r,o.x,o.y)&&((o.x-a.x)*dx+(o.y-a.y)*dy)>0&&((o.x-a.x)*dx+(o.y-a.y)*dy)<1500);
    if(ahead&&a.v<T.vr*KT*0.9){a.st='rto';incident(`${a.cs} Startabbruch – ${ahead.cs} auf der Piste`);pilot(a,`Stopping, ${csTxt(a)}!`,`Stopping, ${spoken(a)}!`)}
    if(a.v>=(T.vr+8)*KT){a.st='climb';a.vs=0;dirty()}break}
@@ -618,9 +651,9 @@ function cmd(a,c,arg={}){
   startPush(a,arg.face);say(`Pushback and startup approved${arg.faceTxt?(arg.faceTxt.startsWith('tail')?', ':', facing ')+arg.faceTxt:''}`,`Push back and start up approved${arg.faceTxt?(arg.faceTxt.startsWith('tail')?', ':', facing ')+arg.faceTxt:''}`);break;
  case 'taxi':{
   if(arg.stand&&a.kind==='arr'){const s=STANDS.find(x=>x.short===arg.stand||x.short.replace(/^0/,'')===arg.stand);if(!s||(s.occ&&s.occ!==a)||catN(s.sz)<catN(a.T.cat)||(a.stand!==s&&clash(s,a.T,a.stand)))return unable(`stand ${arg.stand} not available`);if(a.stand!==s){a.stand.res=false;a.stand=s;s.res=true;s.resT=a.T}}
-  if(a.kind==='dep'){if(!['pushed','taxi','stopped','holdCross','holdTwy','push'].includes(a.st))return unable(a.st==='atStand'?'request pushback first':'');
+  if(a.kind==='dep'){if(!['pushed','taxi','stopped','holdCross','holdTwy','push','pushwait'].includes(a.st))return unable(a.st==='atStand'?'request pushback first':'');
    if(arg.rwy&&DEPS.includes(arg.rwy))a.rwy=arg.rwy;else if(arg.rwy&&arg.rwy!==a.rwy)return unable(`runway ${arg.rwy} not in use for departure`);
-   if(a.st==='push'){a.pendTaxi=arg;say(`Will taxi after push`);return true}
+   if(a.st==='push'||a.st==='pushwait'){a.pendTaxi=arg;say(`Will call for taxi after push and start`,'Wilco');return true}
    if(!planTaxi(a,arg))return taxiFail(a,arg);a.req=null;if(a.remote&&a.stand){a.stand.occ=null;a.stand=null}if(a.st==='pushed'&&a.startup){a.planned=true}else a.st='taxi';
    say(`Taxi to holding point runway ${a.rwy} via ${routeTxt(a).join(' ')}${(arg.holdShort||[]).length?', hold short '+arg.holdShort.map(x=>RW[x]?'runway '+x:x).join(' '):''}`,`Taxi to holding point runway ${digSp(a.rwy)} via ${routeTxt(a).map(twSp).join(', ')}`)}
   else{if(!['vacated','taxi','stopped','holdCross','holdTwy','vacating'].includes(a.st))return unable();if(a.st==='vacating'){a.pendTaxi=arg;say('Will call vacated');return true}
@@ -833,9 +866,9 @@ function drawRoute(){const g=$('route');const a=sel;if(!a||!a.path||!['taxi','st
  let hs='';for(const i in a.holds){if(+i<a.seg||a.holds[i].done)continue;const p=a.path[i];if(!p)continue;hs+=`<circle cx="${p[0]}" cy="${p[1]}" r="${7/cam.s>9?7/cam.s:9}" fill="#e2261c" stroke="#fff" stroke-width="${2/cam.s}"/>`}
  g.innerHTML=`<path d="${d}" fill="none" stroke="#33e6ff" stroke-width="${Math.max(3,3.5/cam.s)}" stroke-dasharray="${10/cam.s} ${7/cam.s}" stroke-linecap="round" opacity=".9"/>${hs}`}
 function clearRoute(){$('route').innerHTML=''}
-const ST={atStand:'AM STAND',push:'PUSHBACK',pushed:'PUSH FERTIG',taxi:'ROLLT',stopped:'HÄLT',holdCross:'HÄLT VOR PISTE',holdTwy:'HÄLT VOR ROLLWEG',holdDep:'ROLLHALT',lineup:'LINE-UP',lined:'AUF PISTE',roll:'STARTLAUF',climb:'STEIGT',final:'ENDANFLUG',rollout:'AUSROLLEN',vacating:'VERLÄSST PISTE',vacated:'PISTE FREI',ga:'DURCHSTART',rto:'STARTABBRUCH'};
+const ST={atStand:'AM STAND',pushwait:'SCHLEPPER KOMMT',push:'PUSHBACK',pushed:'PUSH FERTIG',taxi:'ROLLT',stopped:'HÄLT',holdCross:'HÄLT VOR PISTE',holdTwy:'HÄLT VOR ROLLWEG',holdDep:'ROLLHALT',lineup:'LINE-UP',lined:'AUF PISTE',roll:'STARTLAUF',climb:'STEIGT',final:'ENDANFLUG',rollout:'AUSROLLEN',vacating:'VERLÄSST PISTE',vacated:'PISTE FREI',ga:'DURCHSTART',rto:'STARTABBRUCH'};
 const REQ={pushdir:'Wartet auf Push-Richtung (facing …)',push:'Bittet um Startup und Pushback',taxi:'Bittet um Rollfreigabe',taxiIn:'Bittet um Rollfreigabe zum Stand',dep:'Startbereit am Rollhalt',cross:'Bittet um Kreuzen der Piste',twy:'Hält vor Rollweg, wartet',land:'Wartet auf Landefreigabe',freq:'Will zu Departure wechseln'};
-function colOf(a){const s=a.st;if(a.kind==='dep'){if(['atStand','push','pushed'].includes(s))return'cD';if(['taxi','stopped','holdCross','holdTwy','holdDep'].includes(s))return'cT';return'cO'}if(['final','rollout','ga'].includes(s))return'cL';return'cT'}
+function colOf(a){const s=a.st;if(a.kind==='dep'){if(['atStand','pushwait','push','pushed'].includes(s))return'cD';if(['taxi','stopped','holdCross','holdTwy','holdDep'].includes(s))return'cT';return'cO'}if(['final','rollout','ga'].includes(s))return'cL';return'cT'}
 function stripHTML(a){const kt=Math.round(Math.abs(a.v)/KT),ft=Math.round(ELEV+a.alt);
  let l2='';if(a.kind==='dep'){const loc=(a.st==='atStand'||a.remote&&a.stand)?a.stand?.short:(a.routeNames&&a.routeNames.length&&a.path?a.routeNames.at(-1):'');l2=`${loc?loc+' → ':''}RWY ${a.rwy} · ${kt} KT · ${ft} FT`}
  else if(a.st==='final')l2=`FINAL 14 · ${(a.d/NM).toFixed(1)} NM · ${kt} KT · ${ft} FT${a.clr?' · ✓LDG':''}`;else l2=`→ ${a.stand?.kind||''} ${a.stand?.short||''} · ${kt} KT · ${ft} FT`;
@@ -858,7 +891,7 @@ function panel(){
  const b=(c,l,cls='')=>`<button data-c="${c}" class="${cls}">${l}</button>`;const s=a.st;
  let h=`<h4>${esc(a.cs)} <span style="font:600 14px Barlow;color:var(--mute)">· ${esc(csTxt(a))}</span></h4><div class="meta">${esc(a.al.n)} · ${esc(a.T.nm)} · Wirbelschleppe ${a.T.wk}<br>${a.kind==='dep'?`LSZH → ${D[a.dest][1]} ${esc(D[a.dest][0])} · Piste ${a.rwy}`:`${D[a.orig][1]} ${esc(D[a.orig][0])} → LSZH · ${esc(a.stand?.kind||'')} ${esc(a.stand?.short||'')}`}</div>
  <div class="nums"><div id="nSp">–<small>KT</small></div><div id="nAl">–<small>FT</small></div><div id="nHd">–<small>HDG</small></div><div id="nSt" style="font-size:11px">${esc(ST[s]||s)}<small>STATUS</small></div></div>`;
- if(a.req)h+=`<div class="req">⚑ ${REQ[a.req]||''}</div>`;if(a.blk)h+=`<div class="req">Wartet auf ${esc(a.blk.cs)}</div>`;
+ if(a.req)h+=`<div class="req">⚑ ${REQ[a.req]||''}</div>`;if(a.blk)h+=`<div class="req">Wartet auf ${esc(a.blk.cs)}${a.blkWhy?' ('+esc(a.blkWhy)+')':''}</div>`;
  let r='';
  if(s==='atStand')for(const o of pushOpts(a))r+=b('push:'+Math.round(o.fh),'Push facing '+o.name,'pri');
  if(a.kind==='dep'&&['pushed','taxi','stopped','holdCross','holdTwy'].includes(s))for(const k of DEPS)r+=b('taxi:'+k,`Rollen Piste ${k}`,k===a.rwy?'pri':'');
