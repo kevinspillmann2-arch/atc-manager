@@ -34,7 +34,7 @@ input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);b
 <claude-header><div id="top">
 <h1>ATC Manager<span>LSZH Tower</span></h1>
 <div id="kpi"><span id="clk">13:00Z</span><span>Punkte <b id="sc">0</b></span><span>Bewegungen <b id="mv">0</b></span><span>Zwischenfälle <b id="st">0/3</b></span></div>
-<div id="bar"><button id="pz">⏸ Pause</button><button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button><button id="thm">🌙 Dunkel</button><button id="hlp">📖 Funksprüche</button><button id="set">⚙ Einstellungen</button><button id="inst" style="background:var(--acc);border-color:var(--acc);color:#fff">⬇ Download</button></div>
+<div id="bar"><button id="pz">⏸ Pause</button><button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button><button id="b3d" title="3D-Ansicht (nur im Tagmodus)">🧊 3D</button><button id="thm">🌙 Dunkel</button><button id="hlp">📖 Funksprüche</button><button id="set">⚙ Einstellungen</button><button id="inst" style="background:var(--acc);border-color:var(--acc);color:#fff">⬇ Download</button></div>
 </div></claude-header>
 
 <style>
@@ -52,6 +52,9 @@ input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);b
 #pRad{left:10px;bottom:10px;width:460px;height:290px}
 #pSel{right:10px;bottom:10px;width:380px;max-height:52%}
 #zm{position:absolute;right:400px;bottom:14px;display:grid;gap:6px}
+#v3{position:absolute;inset:0;background:#bcd3e8}#v3st{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0d1512d9;color:#fff;font:600 15px Barlow,sans-serif;padding:10px 16px;border-radius:10px;z-index:5;pointer-events:none}#v3st:empty{display:none}
+#b3d.on{background:var(--ok);color:#fff}#b3d:disabled{opacity:.45;cursor:not-allowed}
+html.v3on #zm{display:none}
 #zm button{width:40px;padding:0;background:#0d1512d0;color:#fff;border:0;font-size:18px}
 #ptt{position:absolute;left:480px;bottom:14px;width:84px;height:84px;border-radius:50%;border:0;background:var(--acc);color:#fff;font:700 14px 'Barlow Condensed';box-shadow:0 4px 18px #0006;line-height:1.1}
 #ptt.on{background:#ff5b2e;transform:scale(1.07);box-shadow:0 0 0 8px #ff5b2e55}
@@ -303,7 +306,7 @@ const PAIR_ACTIVE={'10/28':'28','16/34':'16','14/32':'14'};
 const LAND='14',DEPS=['28','16'];
 const CFG={key:store.get('atc-key','Space'),voice:store.get('atc-voice','1')==='1',rate:+store.get('atc-rate','1.1'),lang:store.get('atc-lang','en-US'),theme:store.get('atc-theme','light'),ai:store.get('atc-ai','0')==='1',lbT:store.get('atc-lbT','1')==='1',lbS:store.get('atc-lbS','1')==='1',den:+store.get('atc-den','1')};
 function saveCfg(){for(const[k,v]of Object.entries({key:CFG.key,voice:CFG.voice?'1':'0',rate:CFG.rate,lang:CFG.lang,theme:CFG.theme,lbT:CFG.lbT?'1':'0',ai:CFG.ai?'1':'0',lbS:CFG.lbS?'1':'0',den:CFG.den}))store.set('atc-'+k,v)}
-function applyTheme(){document.documentElement.classList.toggle('dk',CFG.theme==='dark');document.documentElement.classList.toggle('lt',CFG.theme!=='dark');$('thm').textContent=CFG.theme==='dark'?'☀ Hell':'🌙 Dunkel';$('thS').value=CFG.theme;view.style.background=''}
+function applyTheme(){document.documentElement.classList.toggle('dk',CFG.theme==='dark');document.documentElement.classList.toggle('lt',CFG.theme!=='dark');$('thm').textContent=CFG.theme==='dark'?'☀ Hell':'🌙 Dunkel';$('thS').value=CFG.theme;view.style.background='';const b3=$('b3d');if(b3){b3.disabled=CFG.theme==='dark';b3.title=CFG.theme==='dark'?'3D gibt es nur im Tagmodus':'3D-Ansicht'}if(CFG.theme==='dark'&&V3)exit3D()}
 applyTheme();
 
 // ================= camera =================
@@ -1100,7 +1103,7 @@ let last=0,acc=0,uiT=0;
 function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-(last||t))/1000,0.1);last=t;
  if(G&&!paused&&!G.over){acc+=dt*speedMul;while(acc>0.1){step(0.1);acc-=0.1}}
  animTick(dt,G&&!paused&&!G.over?dt*speedMul:0);
- for(const a of AC)if(a.act||a._dz){draw(a);a._dz=0}
+ if(V3)V3.frame(dt);else for(const a of AC)if(a.act||a._dz){draw(a);a._dz=0}
  uiT+=dt;if(uiT>0.4&&G){uiT=0;live();stats();strips();schedule();atis();if(sel&&sel.path)drawRoute();if(sel&&!sel.act)select(null);if(_dirty){_dirty=false;panel()}}}
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speedMul=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.classList.toggle('on',x===b))});
 $('pz').onclick=()=>{if(!G||G.over)return;paused=!paused;$('pz').textContent=paused?'▶ Weiter':'⏸ Pause'};
@@ -1180,6 +1183,19 @@ $('inst').onclick=async()=>{if(instEv){instEv.prompt();try{const c=await instEv.
 if(matchMedia('(display-mode: standalone)').matches)$('inst').hidden=true;
 if(location.hash==='#download')setTimeout(()=>{if(instEv)$('inst').click();else $('dInst').hidden=false},1500);
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
+// ================= 3D view =================
+var V3=null,v3Busy=false;
+function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s)})}
+async function enter3D(){if(V3||v3Busy||!DATA||CFG.theme==='dark')return;v3Busy=true;
+ const host=document.createElement('div');host.id='v3';view.insertBefore(host,sv.nextSibling);const st=document.createElement('div');st.id='v3st';st.textContent='3D wird geladen …';host.appendChild(st);
+ try{if(!window.THREE)await loadJS('three.min.js');if(!window.View3D)await loadJS('view3d.js');
+  const t=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');if(!t)throw new Error('WebGL fehlt');
+  V3=View3D.create({AC:()=>AC,RW,Ed,Nn,BRS:()=>BRS,TYPES,GEO,simT:()=>simT,sel:()=>sel,select:a=>{select(a)},svgUrl:'map.svg',worldUrl:'world3d.json',mapBox:[-2600,-4000,5900,7000],status:x=>{st.textContent=x},exit:exit3D},host);
+  host.appendChild(st);sv.style.visibility='hidden';$('b3d').classList.add('on');$('b3d').textContent='🗺 2D';document.documentElement.classList.add('v3on')}
+ catch(e){console.error(e);st.textContent='3D konnte nicht gestartet werden ('+e.message+')';setTimeout(()=>host.remove(),3500)}
+ v3Busy=false}
+function exit3D(){if(!V3)return;V3.destroy();V3=null;const h=$('v3');if(h)h.remove();sv.style.visibility='';$('b3d').classList.remove('on');$('b3d').textContent='🧊 3D';document.documentElement.classList.remove('v3on');for(const a of AC)a._dz=1;applyCam()}
+$('b3d').onclick=()=>V3?exit3D():enter3D();
 // ================= load =================
 (async()=>{
  try{const[svgTxt,data]=await Promise.all([fetch('map.svg').then(r=>r.text()),fetch('data.json').then(r=>r.json())]);
