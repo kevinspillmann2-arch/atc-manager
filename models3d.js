@@ -159,20 +159,27 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
   ejet:{x0:.07,x1:.48,yb:.27,yt:.52,side:[[.34,.28,.53,0],[.2,.3,.48,-.05]],g:.045},
   crj:{x0:.07,x1:.46,yb:.24,yt:.48,side:[[.34,.25,.49,0],[.2,.27,.45,-.05]],g:.045}};
  const CKF=CKP[n.ck]||CKP.airbus;
- if(!lo){const F=CKF,FR=0x3f474e,PANE=0x152029,SHEEN=0x2e4252;const fg=.022;// frame width in R units
-  for(const s of[-1,1]){
-   const front=[[F.x0,F.yb],[F.x1,F.yb],[F.x1*0.93,F.yt-(F.x1-F.x0)*0.08],[F.x0,F.yt]];
-   // side windows start behind the corner post of the front pane
-   const zc=(frontZ(F.x1,(F.yb+F.yt)/2)+h)/R+F.g;let z=zc;const sides=[];for(const[len,yb,yt,sl]of F.side){sides.push([[z,yb],[z+len,yb+0.01],[z+len,yt+sl],[z,yt]]);z+=len+F.g}
-   if(F.mask){// A350: black mask around all cockpit windows
-    S.push(panel([[F.x0-0.08,F.yb-0.07],[F.x1+0.02,F.yb-0.07],[F.x1+0.02,F.yt+0.05],[F.x0-0.08,F.yt+0.06]].map(([u,v])=>[Math.max(0,u),v]),frontP,s,0.018,0x0d1217));
-    S.push(panel([[zc-F.g-0.05,F.yb-0.08],[z+0.04,F.yb-0.05],[z+0.04,F.yt-0.02],[zc-F.g-0.05,F.yt+0.07]],sideP,s,0.018,0x0d1217))}
-   S.push(panel(front,frontP,s,0.024,FR,fg));S.push(panel(front,frontP,s,0.036,PANE));
-   S.push(panel([[F.x0+0.04,F.yt-0.1],[F.x1*0.8,F.yt-0.12],[F.x1*0.78,F.yt-0.05],[F.x0+0.04,F.yt-0.04]],frontP,s,0.04,SHEEN));
-   for(const w of sides){S.push(panel(w,sideP,s,0.024,FR,fg));S.push(panel(w,sideP,s,0.036,PANE));
-    const[a,b,c,d]=w;S.push(panel([[a[0]+0.03,d[1]-0.1],[b[0]-0.03,c[1]-0.1],[b[0]-0.03,c[1]-0.04],[a[0]+0.03,d[1]-0.04]],sideP,s,0.04,SHEEN))}}
-  // centre post between the two front panes
-  S.push(panel([[-CKF.x0+0.01,CKF.yb-0.01],[CKF.x0-0.01,CKF.yb-0.01],[CKF.x0-0.01,CKF.yt+0.01],[-CKF.x0+0.01,CKF.yt+0.01]].map(([u,v])=>[u,v]),(u,v,s,off)=>frontP(Math.max(Math.abs(u),0.002),v,u<0?-1:1,off),1,0.026,0x3f474e))}
+ if(!lo){const F=CKF;
+  // one continuous glass band around the nose: front part follows the windscreen (front view), side part follows the side windows (side view);
+  // every row runs along the same height line, so front and side meet seamlessly at the corner post
+  const sides=F.side,gap=F.g,Ls=sides.reduce((a,w)=>a+w[0],0)+gap*(sides.length-1);const cf=0.42;
+  const ybS=t=>lerp(sides[0][1],sides[sides.length-1][1],t),ytS=t=>{const last=sides[sides.length-1],first=sides[0];const tEnd=1-(last[0]/Ls);return t<tEnd?first[2]:lerp(first[2],last[2]+last[3],(t-tEnd)/(1-tEnd))};
+  const ytF=x=>F.yt-(x/F.x1)*(F.yt-sides[0][2])*0.4-Math.pow(x/F.x1,2)*0.015;
+  const band=(c,v,s,off)=>{if(c<=cf){const x=Math.max(0.0015,F.x1*c/cf);const y=lerp(F.yb,ytF(x),v);return frontP(x,y,s,off)}
+   const t=(c-cf)/(1-cf);const y0=lerp(F.yb,ybS(t),Math.min(1,t*6)),y1=lerp(ytF(F.x1),ytS(t),Math.min(1,t*6));const y=lerp(y0,y1,v);const zc=(frontZ(F.x1,y)+h)/R;return sideP(zc+t*Ls,y,s,off)};
+  const strip=(c0,c1,v0,v1,off,col,NC=8,NV=5,colFn)=>{for(const s of[-1,1]){const rings=[];for(let i=0;i<=NV;i++){const v=lerp(v0,v1,i/NV);const r=[];for(let j=0;j<=NC;j++)r.push(band(lerp(c0,c1,j/NC),v,s,off));rings.push(r)}
+   S.push(loft(rings,false,col,false,false,colFn?(i,j)=>colFn(i/NV,j/NC):null))}};
+  const cAtSide=zOff=>cf+(1-cf)*(zOff/Ls);
+  if(F.mask)strip(0,1.04,-0.3,1.22,0.016,0x0b1015,30,6);
+  // glass: darker at the bottom, sky reflection towards the top
+  const G0=new THREE.Color(0x111a22),G1=new THREE.Color(0x355063),tmp=new THREE.Color();
+  strip(0,1,0,1,0.028,0x182430,44,6,(v)=>{tmp.copy(G0).lerp(G1,Math.pow(v,1.6));return tmp.getHex()});
+  // frame: thin border along the top and the bottom edge
+  const FR=F.mask?0x0b1015:0x5b646c;strip(0,1,-0.09,0,0.03,FR,44,1);strip(0,1,1,1.07,0.03,FR,44,1);
+  // posts: centre post, corner post, posts between the side windows, rear edge
+  const post=(c,wdt)=>strip(c-wdt,c+wdt,-0.05,1.05,0.036,FR,2,6);
+  post(0.0,0.012);post(cf,0.016);let z=0;for(let k=0;k<sides.length-1;k++){z+=sides[k][0];post(cAtSide(z+gap/2),gap/Ls*(1-cf)/2+0.004);z+=gap}post(1.0,0.012);
+ }
  if(!lo){
  // cabin windows (dark) and doors
  for(const[ry,z0,z1]of P.win.rows){const y=ry*R;// angle at which the surface reaches this height on the cylinder
