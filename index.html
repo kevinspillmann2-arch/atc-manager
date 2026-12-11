@@ -34,7 +34,7 @@ input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);b
 <claude-header><div id="top">
 <h1>ATC Manager<span>LSZH Tower</span></h1>
 <div id="kpi"><span id="clk">13:00Z</span><span>Punkte <b id="sc">0</b></span><span>Bewegungen <b id="mv">0</b></span><span>Zwischenfälle <b id="st">0/3</b></span></div>
-<div id="bar"><button id="pz">⏸ Pause</button><button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button><button id="thm">🌙 Dunkel</button><button id="hlp">📖 Funksprüche</button><button id="set">⚙ Einstellungen</button><button id="inst" hidden>⬇ App installieren</button></div>
+<div id="bar"><button id="pz">⏸ Pause</button><button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button><button id="thm">🌙 Dunkel</button><button id="hlp">📖 Funksprüche</button><button id="set">⚙ Einstellungen</button><button id="inst" style="background:var(--acc);border-color:var(--acc);color:#fff">⬇ Download</button></div>
 </div></claude-header>
 
 <style>
@@ -165,6 +165,15 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 <button class="go" id="go">Schicht beginnen</button>
 </div></div>
 
+<div class="dlg" id="dInst" hidden><div class="in">
+<button class="x" data-close>✕</button><h2>Auf den Desktop herunterladen</h2>
+<p>Das Spiel wird als App installiert: eigenes Fenster, Symbol auf dem Desktop und im Startmenü, läuft auch offline. Updates kommen automatisch.</p>
+<h3>Chrome</h3><ol><li>Oben rechts auf <b>⋮</b> (drei Punkte) klicken.</li><li><b>Streamen, speichern und teilen</b> → <b>Seite als App installieren …</b> (oder <b>ATC Manager installieren</b>).</li><li><b>Installieren</b> bestätigen.</li></ol>
+<h3>Edge</h3><ol><li>Oben rechts auf <b>…</b> klicken.</li><li><b>Apps</b> → <b>Diese Website als App installieren</b>.</li></ol>
+<h3>Mac Safari</h3><ol><li>Menü <b>Ablage</b> → <b>Zum Dock hinzufügen</b>.</li></ol>
+<h3>iPhone / iPad</h3><ol><li>In Safari auf <b>Teilen</b> → <b>Zum Home-Bildschirm</b>.</li></ol>
+<p style="color:var(--mute);font-size:13px">Danach findest du «ATC Manager» auf dem Desktop bzw. im Startmenü. Spracherkennung funktioniert in Chrome und Edge.</p>
+</div></div>
 <div class="dlg" id="dSet" hidden><div class="in">
 <button class="x" data-close>✕</button><h2>Einstellungen</h2>
 <div class="st"><span><b>Push-to-Talk-Taste</b><br><small style="color:var(--mute)">Gedrückt halten zum Sprechen</small></span><button id="keyB">Leertaste</button></div>
@@ -336,17 +345,13 @@ function route(from,to,opt={}){
    if(dd[u]+c<dd[v]){dd[v]=dd[u]+c;pr[v]=u}}}
  if(dd[to]===Infinity)return null;const p=[to];while(p[0]!==from)p.unshift(pr[p[0]]);return p}
 function strictRoute(from,to,via){
- const m=via.length,K=m+2,N=Nn.length,dd=new Float64Array(N*K).fill(Infinity),pr=new Int32Array(N*K).fill(-1),done=new Uint8Array(N*K);const S=from*K;dd[S]=0;
- const relax=(u,v,c)=>{if(dd[u]+c<dd[v]){dd[v]=dd[u]+c;pr[v]=u}};let goal=-1;const open=[S];
+ // follows the given taxiways in order; gaps are bridged on the shortest way (extra cost so named taxiways are preferred)
+ const m=via.length,K=m+1,N=Nn.length,dd=new Float64Array(N*K).fill(Infinity),pr=new Int32Array(N*K).fill(-1),done=new Uint8Array(N*K);const S=from*K;dd[S]=0;let goal=-1;const open=[S];
  while(open.length){let bi=0;for(let i=1;i<open.length;i++)if(dd[open[i]]<dd[open[bi]])bi=i;const u=open[bi];open[bi]=open[open.length-1];open.pop();if(done[u])continue;done[u]=1;
-  const n=(u/K)|0,k=u%K-1;if(n===to&&k>=m-1){goal=u;break}
-  for(const[v,ei]of ADJ[n]){const e=Ed[ei];if(e.rw)continue;const conn=!e.n||e.len<35;const cand=[];
-   if(conn)cand.push([k,e.len]);
-   if(k>=0&&k<m&&e.n===via[k])cand.push([k,e.len]);
-   if(k+1<m&&e.n===via[k+1])cand.push([k+1,e.len]);
-   if(k===-1&&dd[u]<250)cand.push([-1,e.len*4]);
-   if(k>=m-1)cand.push([m,e.len*3]);
-   for(const[k2,c]of cand){const w=v*K+k2+1;if(!done[w]&&dd[u]+c<dd[w]){dd[w]=dd[u]+c;pr[w]=u;open.push(w)}}}}
+  const n=(u/K)|0,k=u%K-1;if(n===to&&k===m-1){goal=u;break}
+  for(const[v,ei]of ADJ[n]){const e=Ed[ei];let k2=k,c;
+   if(e.rw)c=e.len*40;else if(k+1<m&&e.n===via[k+1]){k2=k+1;c=e.len}else if(k>=0&&e.n===via[k])c=e.len;else c=e.len*((!e.n||e.len<35)?1.2:3);
+   const w=v*K+k2+1;if(!done[w]&&dd[u]+c<dd[w]){dd[w]=dd[u]+c;pr[w]=u;open.push(w)}}}
  if(goal<0)return null;const p=[];for(let u=goal;u>=0;u=pr[u]){p.unshift((u/K)|0);if(u===S)break}
  return p.filter((x,i)=>i===0||x!==p[i-1])}
 const edgeOf=(a,b)=>EK.get(a+'-'+b);
@@ -400,6 +405,9 @@ function standFor(T,sch,excl){
 function pickFlight(big){const pool=[];for(const al of AL)for(const f of al.f){if(big!==undefined&&(catN(TYPES[f[0]].cat)>=3)!==big)continue;for(let i=0;i<al.w;i++)pool.push([al,f])}return rnd(pool)}
 const usedCS=new Set();
 function newNum(al,r){let n,i=0;do{n=r[0]+(Math.random()*(r[1]-r[0]+1)|0);i++}while(usedCS.has(al.c+n)&&i<30);usedCS.add(al.c+n);return n}
+const NATOW={A:'Alpha',B:'Bravo',C:'Charlie',D:'Delta',E:'Echo',F:'Foxtrot',G:'Golf',H:'Hotel',I:'India',J:'Juliett',K:'Kilo',L:'Lima',M:'Mike',N:'November',O:'Oscar',P:'Papa',Q:'Quebec',R:'Romeo',S:'Sierra',T:'Tango',U:'Uniform',V:'Victor',W:'Whiskey',X:'X-ray',Y:'Yankee',Z:'Zulu'};
+const twSp=n=>/^[A-Z]{1,2}\d*$/.test(n)?n.replace(/^([A-Z]+)(\d*)$/,(m,l,d)=>l.split('').map(c=>NATOW[c]).join(' ')+(d?' '+d:'')):n.charAt(0)+n.slice(1).toLowerCase();
+const routeTxt=a=>(a._via&&a._via.length?a._via:a.routeNames);
 const digSp=s=>String(s).split('').map(d=>({'9':'niner','3':'tree'}[d]||d)).join(' ');
 const spoken=a=>`${a.al.sp} ${digSp(a.num)}${a.T.wk==='H'?' heavy':a.T.wk==='J'?' super':''}`;
 const csTxt=a=>`${a.al.sp} ${a.num}${a.T.wk==='H'?' heavy':a.T.wk==='J'?' super':''}`;
@@ -482,7 +490,7 @@ function taxiEnds(a,opt={}){
  return{from,to,tail}}
 function suggestRoute(a,opt={}){if(!a.node&&a.st==='atStand')return[];const{from,to}=taxiEnds(a,opt);const p=route(from,to,{forbid:a.kind==='arr'?RW[LAND].pair:null});if(!p)return[];
  const L={};for(let j=1;j<p.length;j++){const e=edgeOf(p[j-1],p[j]);if(e&&e.n)L[e.n]=(L[e.n]||0)+e.len}return namesOf(p).filter(n=>n&&L[n]>40)}
-function computeTaxi(a,opt={}){const{from,to,tail}=taxiEnds(a,opt);const via=(opt.via||[]).filter((x,i,l)=>x!==l[i-1]);if(!via.length)return{err:'novia'};const p=strictRoute(from,to,via);if(!p)return{err:'noroute',via};return{p,tail}}
+function computeTaxi(a,opt={}){const{from,to,tail}=taxiEnds(a,opt);const via=(opt.via||[]).filter((x,i,l)=>x!==l[i-1]&&TWN.has(x));a._via=via;if(!via.length)return{err:(opt.via&&opt.via.length)?'noroute':'novia'};const p=strictRoute(from,to,via);if(!p)return{err:'noroute',via};return{p,tail}}
 function planTaxi(a,opt={}){
  const res=computeTaxi(a,opt);if(res.err){a.taxiErr=res.err;return false}const p=res.p,tail=res.tail;
  a.nodes=p;a.routeNames=namesOf(p);
@@ -610,9 +618,9 @@ function cmd(a,c,arg={}){
    if(arg.rwy&&DEPS.includes(arg.rwy))a.rwy=arg.rwy;else if(arg.rwy&&arg.rwy!==a.rwy)return unable(`runway ${arg.rwy} not in use for departure`);
    if(a.st==='push'){a.pendTaxi=arg;say(`Will taxi after push`);return true}
    if(!planTaxi(a,arg))return taxiFail(a,arg);a.req=null;if(a.st==='pushed'&&a.startup){a.planned=true}else a.st='taxi';
-   say(`Taxi to holding point runway ${a.rwy} via ${a.routeNames.join(' ')}${(arg.holdShort||[]).length?', hold short '+arg.holdShort.map(x=>RW[x]?'runway '+x:x).join(' '):''}`,`Taxi to holding point runway ${digSp(a.rwy)} via ${a.routeNames.join(', ')}`)}
+   say(`Taxi to holding point runway ${a.rwy} via ${routeTxt(a).join(' ')}${(arg.holdShort||[]).length?', hold short '+arg.holdShort.map(x=>RW[x]?'runway '+x:x).join(' '):''}`,`Taxi to holding point runway ${digSp(a.rwy)} via ${routeTxt(a).map(twSp).join(', ')}`)}
   else{if(!['vacated','taxi','stopped','holdCross','holdTwy','vacating'].includes(a.st))return unable();if(a.st==='vacating'){a.pendTaxi=arg;say('Will call vacated');return true}
-   if(!planTaxi(a,arg))return taxiFail(a,arg);a.req=null;a.st='taxi';say(`Taxi to stand ${a.stand.short} via ${a.routeNames.join(' ')}`,`Taxi to stand ${a.stand.short} via ${a.routeNames.join(', ')}`)}
+   if(!planTaxi(a,arg))return taxiFail(a,arg);a.req=null;a.st='taxi';say(`Taxi to stand ${a.stand.short} via ${routeTxt(a).join(' ')}`,`Taxi to stand ${twSp(a.stand.short)} via ${routeTxt(a).map(twSp).join(', ')}`)}
   break}
  case 'stop':if(!['taxi','lineup','push'].includes(a.st))return unable();a.prevSt=a.st;a.st='stopped';say('Holding position','Holding position');break;
  case 'go':if(a.st==='stopped'){a.st=a.prevSt||'taxi';say('Continue taxi');break}if(a.st==='holdTwy'){a.holds[a.seg]&&(a.holds[a.seg].done=true);a.holds[a.seg+1]&&(a.holds[a.seg+1].done=true);a.st='taxi';a.req=null;say('Continue taxi');break}return unable();
@@ -654,7 +662,7 @@ function cmd(a,c,arg={}){
 
 function taxiFail(a,arg){const cs=csTxt(a),sp=spoken(a);const sug=suggestRoute(a,arg);
  if(a.taxiErr==='novia'){pilot(a,`Request detailed taxi instructions, ${cs}.`,`Request detailed taxi instructions, ${sp}.`);log(`Tipp: Route angeben, z. B. «… via ${sug.join(' ')||'E B'}».`,'sys')}
- else{pilot(a,`Unable, cannot taxi via ${(arg.via||[]).join(' ')}, ${cs}.`,`Unable, say again taxi route, ${sp}.`);log(`Diese Rollwege hängen so nicht zusammen. Möglich wäre z. B.: ${sug.join(' ')||'—'}.`,'sys')}
+ else{pilot(a,`Say again taxi route, ${cs}?`,`Say again taxi route, ${sp}?`);log(`Keinen bekannten Rollweg verstanden (${(arg.via||[]).join(' ')||'—'}). Möglich wäre z. B.: ${sug.join(' ')||'—'}.`,'sys')}
  return false}
 // ================= speech parsing =================
 const NUMW={zero:0,null:0,one:1,eins:1,two:2,zwei:2,zwo:2,three:3,tree:3,drei:3,four:4,fower:4,vier:4,five:5,fife:5,fünf:5,six:6,sechs:6,seven:7,sieben:7,eight:8,acht:8,nine:9,niner:9,neun:9};
@@ -953,8 +961,10 @@ function bridges(){
 
 // ================= installable app (GitHub version) =================
 if('serviceWorker'in navigator&&location.protocol==='https:'&&!window.claude){navigator.serviceWorker.register('sw.js').catch(()=>{})}
-let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('inst').hidden=false});
-$('inst').onclick=async()=>{if(!instEv)return;instEv.prompt();try{await instEv.userChoice}catch(e){}instEv=null;$('inst').hidden=true};
+let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
+$('inst').onclick=async()=>{if(instEv){instEv.prompt();try{const c=await instEv.userChoice;if(c&&c.outcome==='accepted')$('inst').hidden=true}catch(e){}instEv=null;return}$('dInst').hidden=false};
+if(matchMedia('(display-mode: standalone)').matches)$('inst').hidden=true;
+if(location.hash==='#download')setTimeout(()=>{if(instEv)$('inst').click();else $('dInst').hidden=false},1500);
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
 // ================= load =================
 (async()=>{
