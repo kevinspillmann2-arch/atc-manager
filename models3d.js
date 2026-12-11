@@ -92,7 +92,7 @@ const SPEC={
   wing:{le:23.7,cr:10.4,ct:1.8,bt:27.5,sw:32.2,dih:6.5,k:.33,tei:2,y:-.62,tc:.14,tip:'raked',wh:0},
   eng:{x:[9.85],d:3.35,l:6.3,cl:.95,f:.74,k:'b787'},vt:{c:9.2,ct:3.0,sw:44,z:11.3},ht:{s:19.81,c:6.2,ct:1.9,sw:37,dih:7,z:10.2,y:.08},
   gear:{nz:6.7,wb:25.83,tr:9.8,w:4,dm:1.32,dn:1.0},win:{p:.61,rows:[[.12,6.4,55.4]]},doors:[4.9,16.0,39.0,57.0],cg:[12.5,44.0]},
- A388:{L:72.72,S:79.75,H:24.09,W:7.14,Hf:8.41,c0:2.0,nose:{l:11.5,tip:-.5,ps:2.2,pt:2.3,pb:2.4,ck:'a380'},tail:{l:20.0,ey:.30,er:.36},
+ A388:{L:72.72,S:79.75,H:24.09,W:7.14,Hf:8.41,c0:2.0,nose:{l:12.0,tip:-.34,ps:2.0,pt:1.45,pb:2.7,ck:'a380'},tail:{l:20.0,ey:.30,er:.36},
   wing:{le:26.4,cr:17.0,ct:4.1,bt:39.75,sw:33.5,dih:5.6,k:.36,tei:5,y:-.66,tc:.14,tip:'fence',wh:1.6},
   eng:{x:[13.9,27.0],d:3.2,l:6.4,cl:1.85,f:.72,k:'rr'},vt:{c:14.6,ct:5.3,sw:40,z:16.4},ht:{s:30.37,c:10.2,ct:3.2,sw:36,dih:7,z:14.6,y:.0},
   gear:{nz:7.6,wb:33.6,tr:12.46,w:4,dm:1.4,dn:1.27,b:[5.26,6,-3.2]},win:{p:.533,rows:[[-.16,6.3,64.6],[.5,9.0,62.0]]},doors:[5.0,16.6,30.2,44.0,57.4],ud:[11.5,40.0,60.0],cg:[13.0,50.0]}
@@ -148,25 +148,27 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
   const rings=[];const N=4;for(let i=0;i<=N;i++){const t=i/N;const A=[lerp(C[0][0],C[3][0],t),lerp(C[0][1],C[3][1],t)],B=[lerp(C[1][0],C[2][0],t),lerp(C[1][1],C[2][1],t)];const r=[];for(let j=0;j<=N;j++){const q=j/N;r.push(map(lerp(A[0],B[0],q),lerp(A[1],B[1],q),s,off))}rings.push(r)}
   return loft(rings,false,hex)};
  // per family: front pane (x0..x1 at the bottom, slightly narrower at the top, yb..yt) and side windows [length, yb, yt, top slope]
- const CKP={airbus:{x0:.07,x1:.48,yb:.25,yt:.47,side:[[.34,.255,.48,0],[.2,.27,.45,-.04]],g:.04},
-  a220:{x0:.07,x1:.48,yb:.26,yt:.49,side:[[.34,.27,.5,0],[.19,.28,.46,-.05]],g:.04},
-  boeing:{x0:.06,x1:.45,yb:.3,yt:.54,side:[[.3,.31,.55,-.01],[.24,.32,.52,-.04]],g:.045},
-  b767:{x0:.06,x1:.46,yb:.28,yt:.5,side:[[.3,.29,.51,0],[.22,.3,.48,-.04]],g:.04},
-  b777:{x0:.06,x1:.47,yb:.27,yt:.49,side:[[.3,.28,.5,0],[.22,.29,.47,-.04]],g:.04},
-  b787:{x0:.05,x1:.52,yb:.27,yt:.52,side:[[.46,.28,.53,-.04]],g:.045},
-  a350:{x0:.07,x1:.5,yb:.25,yt:.48,side:[[.34,.26,.49,0],[.2,.27,.45,-.05]],g:.035,mask:1},
-  a380:{x0:.05,x1:.3,yb:-.08,yt:.09,side:[[.2,-.07,.1,0],[.12,-.05,.07,-.03]],g:.025},
-  ejet:{x0:.07,x1:.48,yb:.27,yt:.52,side:[[.34,.28,.53,0],[.2,.3,.48,-.05]],g:.045},
-  crj:{x0:.07,x1:.46,yb:.24,yt:.48,side:[[.34,.25,.49,0],[.2,.27,.45,-.05]],g:.045}};
+ const CKP={airbus:{x0:.07,x1:.48,yb:.25,yt:.47,side:[[.34,.255,.48,0],[.2,.27,.45,-.04]],g:.04,rs:.1},
+  a220:{x0:.07,x1:.48,yb:.26,yt:.49,side:[[.34,.27,.5,0],[.19,.28,.46,-.05]],g:.04,rs:.08},
+  boeing:{x0:.06,x1:.45,yb:.3,yt:.54,side:[[.3,.31,.55,-.01],[.24,.32,.52,-.04]],g:.045,rs:.06},
+  b767:{x0:.06,x1:.46,yb:.28,yt:.5,side:[[.3,.29,.51,0],[.22,.3,.48,-.04]],g:.04,rs:.08},
+  b777:{x0:.06,x1:.47,yb:.27,yt:.49,side:[[.3,.28,.5,0],[.22,.29,.47,-.04]],g:.04,rs:.1},
+  b787:{x0:.05,x1:.52,yb:.27,yt:.52,side:[[.46,.28,.53,-.04]],g:.045,rs:.16},
+  a350:{x0:.07,x1:.5,yb:.25,yt:.48,side:[[.34,.26,.49,0],[.2,.27,.45,-.05]],g:.035,mask:1,rs:.12},
+  a380:{x0:.05,x1:.3,yb:-.02,yt:.14,side:[[.2,-.01,.15,0],[.12,0,.12,-.03]],g:.025,rs:.05},
+  ejet:{x0:.07,x1:.48,yb:.27,yt:.52,side:[[.34,.28,.53,0],[.2,.3,.48,-.05]],g:.045,rs:.1},
+  crj:{x0:.07,x1:.46,yb:.24,yt:.48,side:[[.34,.25,.49,0],[.2,.27,.45,-.05]],g:.045,rs:.1}};
  const CKF=CKP[n.ck]||CKP.airbus;
  if(!lo){const F=CKF;
   // one continuous glass band around the nose: front part follows the windscreen (front view), side part follows the side windows (side view);
   // every row runs along the same height line, so front and side meet seamlessly at the corner post
-  const sides=F.side,gap=F.g,Ls=sides.reduce((a,w)=>a+w[0],0)+gap*(sides.length-1);const cf=0.42;
+  const zc0=(frontZ(F.x1,(F.yb+F.yt)/2)+h)/R;const doorR=(P.doors[0]-(R>2.3?0.5:0.5)-0.35)/R;// side glazing must end ahead of door 1
+  let LsRaw=F.side.reduce((a,w)=>a+w[0],0)+F.g*(F.side.length-1);const fit=Math.min(1,Math.max(0.35,(doorR-zc0)/LsRaw));
+  const sides=F.side.map(w=>[w[0]*fit,w[1],w[2],w[3]]),gap=F.g*Math.max(0.6,fit),Ls=sides.reduce((a,w)=>a+w[0],0)+gap*(sides.length-1);const cf=0.42;const rs=Math.min((F.rs||0)*fit,Ls*0.4);
   const ybS=t=>lerp(sides[0][1],sides[sides.length-1][1],t),ytS=t=>{const last=sides[sides.length-1],first=sides[0];const tEnd=1-(last[0]/Ls);return t<tEnd?first[2]:lerp(first[2],last[2]+last[3],(t-tEnd)/(1-tEnd))};
   const ytF=x=>F.yt-(x/F.x1)*(F.yt-sides[0][2])*0.4-Math.pow(x/F.x1,2)*0.015;
   const band=(c,v,s,off)=>{if(c<=cf){const x=Math.max(0.0015,F.x1*c/cf);const y=lerp(F.yb,ytF(x),v);return frontP(x,y,s,off)}
-   const t=(c-cf)/(1-cf);const y0=lerp(F.yb,ybS(t),Math.min(1,t*6)),y1=lerp(ytF(F.x1),ytS(t),Math.min(1,t*6));const y=lerp(y0,y1,v);const zc=(frontZ(F.x1,y)+h)/R;return sideP(zc+t*Ls,y,s,off)};
+   const t=(c-cf)/(1-cf);const y0=lerp(F.yb,ybS(t),Math.min(1,t*6)),y1=lerp(ytF(F.x1),ytS(t),Math.min(1,t*6));const y=lerp(y0,y1,v);const zc=(frontZ(F.x1,y)+h)/R;return sideP(zc+t*(Ls-rs*clamp(v,0,1)),y,s,off)};
   const strip=(c0,c1,v0,v1,off,col,NC=8,NV=5,colFn)=>{for(const s of[-1,1]){const rings=[];for(let i=0;i<=NV;i++){const v=lerp(v0,v1,i/NV);const r=[];for(let j=0;j<=NC;j++)r.push(band(lerp(c0,c1,j/NC),v,s,off));rings.push(r)}
    S.push(loft(rings,false,col,false,false,colFn?(i,j)=>colFn(i/NV,j/NC):null))}};
   const cAtSide=zOff=>cf+(1-cf)*(zOff/Ls);
