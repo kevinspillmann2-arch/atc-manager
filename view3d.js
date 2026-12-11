@@ -374,7 +374,7 @@ window.View3D={create(api,host){
   if(C.mode==='follow'&&(f||r))setMode('free');
   C.oyaw+=rot*70*dt*fast;C.opitch=clamp(C.opitch+tilt*35*dt,3,85);
   const v=Math.max(25,C.dist*0.9)*dt*fast,y=C.oyaw*D2R;// forward = from camera towards the target on the ground
-  C.tx+=(-Math.sin(y)*f+Math.cos(y)*r)*v;C.ty+=(Math.cos(y)*f+Math.sin(y)*r)*v}
+  C.tx+=(-Math.sin(y)*f-Math.cos(y)*r)*v;C.ty+=(Math.cos(y)*f-Math.sin(y)*r)*v}
  function frame(dt){if(!alive)return;const t=performance.now()/1000;keyCam(Math.min(dt,0.1));
   for(const o of B3)updBridge(o);
   updAircraft(dt,t);

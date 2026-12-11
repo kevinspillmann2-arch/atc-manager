@@ -139,25 +139,41 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
  const patch=(z0,z1,a0,a1,off,hex,nz=3,na=3)=>{const rings=[];for(let i=0;i<=nz;i++){const z=lerp(z0,z1,i/nz);const r=[];for(let j=0;j<=na;j++)r.push(fp(z,lerp(a0,a1,j/na)*D2R,off));rings.push(r)}return loft(rings,false,hex)};
  const quad=(pts,off,hex)=>{// pts: 4 corners [zFromNose, angleDeg] in order
   const rings=[];for(let i=0;i<=2;i++){const t=i/2;const A=[lerp(pts[0][0],pts[3][0],t),lerp(pts[0][1],pts[3][1],t)],B=[lerp(pts[1][0],pts[2][0],t),lerp(pts[1][1],pts[2][1],t)];const r=[];for(let j=0;j<=4;j++){const s=j/4;r.push(fp(-h+lerp(A[0],B[0],s),lerp(A[1],B[1],s)*D2R,off))}rings.push(r)}return loft(rings,false,hex)};
- // cockpit windows per family (z in units of R from nose tip, angle from top)
- const CK={
-  airbus:[[[1.17,4],[1.17,33],[1.45,37],[1.45,4]],[[1.5,41],[1.5,62],[1.92,62],[1.92,45]],[[1.97,47],[1.97,62],[2.3,62],[2.3,50]]],
-  a220:[[[1.12,4],[1.12,32],[1.42,38],[1.42,4]],[[1.47,42],[1.47,64],[1.95,64],[1.95,46]],[[2.0,48],[2.0,64],[2.25,64],[2.25,52]]],
-  a350:'mask',a380:[[[1.0,4],[1.0,30],[1.24,35],[1.24,4]],[[1.28,38],[1.28,56],[1.62,56],[1.62,40]],[[1.66,41],[1.66,56],[1.9,56],[1.9,44]]],
-  boeing:[[[1.25,5],[1.25,30],[1.5,35],[1.5,5]],[[1.53,38],[1.53,60],[1.86,58],[1.86,43]],[[1.9,45],[1.9,57],[2.18,56],[2.18,48]]],
-  b767:[[[1.2,4],[1.2,32],[1.48,36],[1.48,4]],[[1.52,40],[1.52,62],[1.9,61],[1.9,45]],[[1.95,47],[1.95,61],[2.25,60],[2.25,50]]],
-  b777:[[[1.12,4],[1.12,33],[1.42,37],[1.42,4]],[[1.46,41],[1.46,62],[1.86,61],[1.86,45]],[[1.9,47],[1.9,61],[2.2,60],[2.2,50]]],
-  b787:[[[1.18,3],[1.18,36],[1.5,42],[1.5,3]],[[1.54,45],[1.54,64],[1.92,62],[1.92,49]]],
-  ejet:[[[1.28,4],[1.28,32],[1.6,36],[1.6,4]],[[1.65,40],[1.65,62],[2.05,61],[2.05,45]],[[2.1,47],[2.1,61],[2.4,60],[2.4,50]]],
-  crj:[[[1.5,4],[1.5,32],[1.95,36],[1.95,4]],[[2.0,40],[2.0,62],[2.5,61],[2.5,45]],[[2.56,47],[2.56,60],[2.9,59],[2.9,50]]]};
- const ck=CK[n.ck]||CK.airbus;if(!lo){
- const pane=(w,s)=>{const pts=w.map(p=>[p[0]*R,p[1]*s]);const cz=pts.reduce((a,p)=>a+p[0],0)/4,ca=pts.reduce((a,p)=>a+p[1],0)/4;
-  const grow=(k,dz)=>pts.map(([z,a])=>[cz+(z-cz)*k+Math.sign(z-cz)*dz,ca+(a-ca)*k]);
-  S.push(quad(grow(1.0,0.06).map(([z,a])=>[z,a+(a>ca?1.6:-1.6)*Math.sign(s)*Math.sign(s)]),0.022,0x59636c));S.push(quad(pts,0.034,0x18222c));
-  S.push(quad(grow(0.55,0).map(([z,a])=>[z-0.02,a]),0.038,0x2b3a48))};
- if(ck==='mask'){for(const s of[-1,1]){S.push(quad([[1.14,0],[1.14,s*50],[1.52,s*56],[1.52,0]].map(p=>[p[0]*R,p[1]]),0.03,DARK));S.push(quad([[1.55,s*44],[1.55,s*63],[2.05,s*62],[2.05,s*50]].map(p=>[p[0]*R,p[1]]),0.03,DARK));
-   for(const w of[[[1.17,3],[1.17,s*24],[1.48,s*27],[1.48,3]],[[1.18,s*27],[1.18,s*47],[1.49,s*52],[1.49,s*30]]])S.push(quad(w.map(p=>[p[0]*R,p[1]*(p[1]===3?s:1)]),0.036,0x101820))}}
- else for(const s of[-1,1])for(const w of ck)pane(w,s);
+ // ----- cockpit windows: designed like a drawing (front view + side view) and projected onto the nose -----
+ const sideP=(zR,yR,s,off)=>{const z=-h+zR*R,[cy,top,bot]=sec(z),y=yR*R;const c=y>=cy?clamp((y-cy)/(top-cy),-1,1):clamp((y-cy)/(cy-bot),-1,1);return fp(z,s*Math.acos(c),off)};
+ const frontZ=(xR,yR)=>{const x=Math.abs(xR)*R,y=yR*R;let a=-h,b=-h+n.l*1.05;for(let k=0;k<30;k++){const m=(a+b)/2,[cy,top,bot,hw]=sec(m);const v=y>=cy?(y-cy)/(top-cy):(y-cy)/(cy-bot);const g=(x/hw)*(x/hw)+v*v-1;if(g>0)a=m;else b=m}return(a+b)/2};
+ const frontP=(xR,yR,s,off)=>{const z=frontZ(xR,yR),[cy,top,bot,hw]=sec(z),y=yR*R;const v=y>=cy?(y-cy)/(top-cy):(y-cy)/(cy-bot);const th=Math.atan2(Math.abs(xR)*R/hw,clamp(v,-1,1));return fp(z,s*th,off)};
+ const panel=(corners,map,s,off,hex,grow=0)=>{// corners: 4 [u,v] in the drawing plane, bilinear 5x5 grid mapped to the surface
+  let cu=0,cv=0;for(const c of corners){cu+=c[0];cv+=c[1]}cu/=4;cv/=4;const C=corners.map(([u,v])=>{const du=u-cu,dv=v-cv,l=Math.hypot(du,dv)||1;return[u+du/l*grow,v+dv/l*grow]});
+  const rings=[];const N=4;for(let i=0;i<=N;i++){const t=i/N;const A=[lerp(C[0][0],C[3][0],t),lerp(C[0][1],C[3][1],t)],B=[lerp(C[1][0],C[2][0],t),lerp(C[1][1],C[2][1],t)];const r=[];for(let j=0;j<=N;j++){const q=j/N;r.push(map(lerp(A[0],B[0],q),lerp(A[1],B[1],q),s,off))}rings.push(r)}
+  return loft(rings,false,hex)};
+ // per family: front pane (x0..x1 at the bottom, slightly narrower at the top, yb..yt) and side windows [length, yb, yt, top slope]
+ const CKP={airbus:{x0:.07,x1:.48,yb:.25,yt:.47,side:[[.34,.255,.48,0],[.2,.27,.45,-.04]],g:.04},
+  a220:{x0:.07,x1:.48,yb:.26,yt:.49,side:[[.34,.27,.5,0],[.19,.28,.46,-.05]],g:.04},
+  boeing:{x0:.06,x1:.45,yb:.3,yt:.54,side:[[.3,.31,.55,-.01],[.24,.32,.52,-.04]],g:.045},
+  b767:{x0:.06,x1:.46,yb:.28,yt:.5,side:[[.3,.29,.51,0],[.22,.3,.48,-.04]],g:.04},
+  b777:{x0:.06,x1:.47,yb:.27,yt:.49,side:[[.3,.28,.5,0],[.22,.29,.47,-.04]],g:.04},
+  b787:{x0:.05,x1:.52,yb:.27,yt:.52,side:[[.46,.28,.53,-.04]],g:.045},
+  a350:{x0:.07,x1:.5,yb:.25,yt:.48,side:[[.34,.26,.49,0],[.2,.27,.45,-.05]],g:.035,mask:1},
+  a380:{x0:.05,x1:.3,yb:-.08,yt:.09,side:[[.2,-.07,.1,0],[.12,-.05,.07,-.03]],g:.025},
+  ejet:{x0:.07,x1:.48,yb:.27,yt:.52,side:[[.34,.28,.53,0],[.2,.3,.48,-.05]],g:.045},
+  crj:{x0:.07,x1:.46,yb:.24,yt:.48,side:[[.34,.25,.49,0],[.2,.27,.45,-.05]],g:.045}};
+ const CKF=CKP[n.ck]||CKP.airbus;
+ if(!lo){const F=CKF,FR=0x3f474e,PANE=0x152029,SHEEN=0x2e4252;const fg=.022;// frame width in R units
+  for(const s of[-1,1]){
+   const front=[[F.x0,F.yb],[F.x1,F.yb],[F.x1*0.93,F.yt-(F.x1-F.x0)*0.08],[F.x0,F.yt]];
+   // side windows start behind the corner post of the front pane
+   const zc=(frontZ(F.x1,(F.yb+F.yt)/2)+h)/R+F.g;let z=zc;const sides=[];for(const[len,yb,yt,sl]of F.side){sides.push([[z,yb],[z+len,yb+0.01],[z+len,yt+sl],[z,yt]]);z+=len+F.g}
+   if(F.mask){// A350: black mask around all cockpit windows
+    S.push(panel([[F.x0-0.08,F.yb-0.07],[F.x1+0.02,F.yb-0.07],[F.x1+0.02,F.yt+0.05],[F.x0-0.08,F.yt+0.06]].map(([u,v])=>[Math.max(0,u),v]),frontP,s,0.018,0x0d1217));
+    S.push(panel([[zc-F.g-0.05,F.yb-0.08],[z+0.04,F.yb-0.05],[z+0.04,F.yt-0.02],[zc-F.g-0.05,F.yt+0.07]],sideP,s,0.018,0x0d1217))}
+   S.push(panel(front,frontP,s,0.024,FR,fg));S.push(panel(front,frontP,s,0.036,PANE));
+   S.push(panel([[F.x0+0.04,F.yt-0.1],[F.x1*0.8,F.yt-0.12],[F.x1*0.78,F.yt-0.05],[F.x0+0.04,F.yt-0.04]],frontP,s,0.04,SHEEN));
+   for(const w of sides){S.push(panel(w,sideP,s,0.024,FR,fg));S.push(panel(w,sideP,s,0.036,PANE));
+    const[a,b,c,d]=w;S.push(panel([[a[0]+0.03,d[1]-0.1],[b[0]-0.03,c[1]-0.1],[b[0]-0.03,c[1]-0.04],[a[0]+0.03,d[1]-0.04]],sideP,s,0.04,SHEEN))}}
+  // centre post between the two front panes
+  S.push(panel([[-CKF.x0+0.01,CKF.yb-0.01],[CKF.x0-0.01,CKF.yb-0.01],[CKF.x0-0.01,CKF.yt+0.01],[-CKF.x0+0.01,CKF.yt+0.01]].map(([u,v])=>[u,v]),(u,v,s,off)=>frontP(Math.max(Math.abs(u),0.002),v,u<0?-1:1,off),1,0.026,0x3f474e))}
+ if(!lo){
  // cabin windows (dark) and doors
  for(const[ry,z0,z1]of P.win.rows){const y=ry*R;// angle at which the surface reaches this height on the cylinder
   const th=Math.acos(clamp(y/R,-1,1));const da=0.22/R/D2R,dz=0.36;
