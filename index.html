@@ -960,7 +960,7 @@ function pttDown(e){e&&e.preventDefault&&e.preventDefault();if(ptActive)return;p
  if(!tts&&SS)try{SS.cancel()}catch(_){}
  if(dict){dict.start().catch(err=>{ptActive=false;$('ptt').classList.remove('on');const r=String(err&&(err.code||err.message||err));$('heard').textContent=/not_granted/.test(r)?'Kein Mikrofonzugriff – bitte tippen':'Mikro nicht gestartet';setTimeout(()=>$('heard').textContent='',2500)});return}
  if(SRn){try{clearTimeout(stopT);if(nat)try{nat.abort()}catch(_){}nat=new SRn();nat.lang=CFG.lang;nat.interimResults=true;nat.continuous=true;nat.maxAlternatives=5;srAlts=[];
-  try{if('phrases'in nat&&window.SpeechRecognitionPhrase)nat.phrases=srPhrases().map(x=>new SpeechRecognitionPhrase(x,4))}catch(_){}
+  nat.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){$('heard').textContent='Kein Mikrofonzugriff – bitte im Browser erlauben'}else if(ev.error!=='no-speech'&&ev.error!=='aborted'){$('heard').textContent='Spracherkennung: '+ev.error}};
   nat.onaudiostart=()=>{if(ptActive)$('heard').textContent='🎙 Sprich jetzt …'};
   nat.onresult=ev=>{let f='',p='';srAlts=[];for(let i=0;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal){f+=r[0].transcript+' ';const al=[];for(let k=0;k<r.length;k++)al.push(r[k].transcript);srAlts.push(al)}else p+=r[0].transcript}finals=f;heard=f+p;$('heard').textContent='🎙 '+heard;previewTx(heard)};
   nat.onend=()=>{if(!ptActive){const t=bestAlt((finals||heard).trim());$('heard').textContent=t?'📡 '+t:'';exec(t);setTimeout(()=>$('heard').textContent='',2000)}};nat.start()}catch(_){}}}
