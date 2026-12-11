@@ -1188,7 +1188,7 @@ var V3=null,v3Busy=false;
 function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s)})}
 async function enter3D(){if(V3||v3Busy||!DATA||CFG.theme==='dark')return;v3Busy=true;
  const host=document.createElement('div');host.id='v3';view.insertBefore(host,sv.nextSibling);const st=document.createElement('div');st.id='v3st';st.textContent='3D wird geladen …';host.appendChild(st);
- try{if(!window.THREE)await loadJS('three.min.js');if(!window.View3D)await loadJS('view3d.js');
+ try{if(!window.THREE)await loadJS('three.min.js');if(!window.AC3D)await loadJS('models3d.js');if(!window.View3D)await loadJS('view3d.js');
   const t=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');if(!t)throw new Error('WebGL fehlt');
   V3=View3D.create({AC:()=>AC,RW,Ed,Nn,BRS:()=>BRS,TYPES,GEO,simT:()=>simT,sel:()=>sel,select:a=>{select(a)},svgUrl:'map.svg',worldUrl:'world3d.json',mapBox:[-2600,-4000,5900,7000],status:x=>{st.textContent=x},exit:exit3D},host);
   host.appendChild(st);sv.style.visibility='hidden';$('b3d').classList.add('on');$('b3d').textContent='🗺 2D';document.documentElement.classList.add('v3on')}
