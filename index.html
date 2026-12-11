@@ -418,8 +418,8 @@ const hhmm=t=>{const m=Math.floor(780+t/60);return `${String(Math.floor(m/60)%24
 
 // ================= radio =================
 let tts=null,dict=null;const sayQ=[];let saying=false,ptActive=false;
-function log(txt,cls,who){const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=`<span>${hhmm(simT)}</span>${who?`<b>${esc(who)}</b> `:''}${esc(txt)}`;const L=$('log');L.append(d);while(L.children.length>150)L.firstChild.remove();const B=L.parentElement;B.scrollTop=B.scrollHeight}
-function pilot(a,txt,sp){a.lastTx=[txt,sp];log(txt,'p',a.cs);if(CFG.voice&&(tts||SS)){sayQ.push([sp||txt,a.voice]);pump()}}
+function log(txt,cls,who){if(G&&G.warm)return;const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=`<span>${hhmm(simT)}</span>${who?`<b>${esc(who)}</b> `:''}${esc(txt)}`;const L=$('log');L.append(d);while(L.children.length>150)L.firstChild.remove();const B=L.parentElement;B.scrollTop=B.scrollHeight}
+function pilot(a,txt,sp){a.lastTx=[txt,sp];if(G&&G.warm)return;log(txt,'p',a.cs);if(CFG.voice&&(tts||SS)){sayQ.push([sp||txt,a.voice]);pump()}}
 const SS=window.speechSynthesis;
 function ssSpeak(t,v){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(t);const vs=SS.getVoices().filter(x=>/^en/i.test(x.lang));if(vs.length)u.voice=vs[['buttery','airy','glassy','rounded'].indexOf(v)%vs.length]||vs[0];u.lang='en-US';u.rate=CFG.rate;u.onend=u.onerror=()=>res();SS.speak(u);setTimeout(res,15000)}catch(e){res()}})}
 async function pump(){if(saying||ptActive||!sayQ.length||!(tts||SS))return;saying=true;const[t,v]=sayQ.shift();try{if(tts)await tts.speak(t,{voice:v,language:'en',rate:CFG.rate});else await ssSpeak(t,v)}catch(e){}saying=false;if(sayQ.length>4)sayQ.splice(0,sayQ.length-2);pump()}
@@ -572,7 +572,7 @@ function blocked(a){
 // ================= flight phases =================
 function startRoll(a){a.st='roll';a.req=null;a.h=RW[a.rwy].h;a.rollT0=simT;dirty()}
 function goAround(a,why,strike){a.st='ga';a.clr=false;a.req=null;if(why)log('Durchstarten – '+why,'w',a.cs);G.ga++;if(!strike)G.score-=50;if(strike)incident(`${a.cs} musste durchstarten: ${why}`);if(a.stand){a.stand.res=false;a.stand=null}if(a.sch)a.sch.stat='ga';dirty()}
-function incident(t){G.inc++;G.score-=200;log('Zwischenfall: '+t,'w','⚠');if(G.inc>=3)end('Drei Zwischenfälle – die Schicht wird abgelöst.')}
+function incident(t){if(G.warm)return;G.inc++;G.score-=200;log('Zwischenfall: '+t,'w','⚠');if(G.inc>=3)end('Drei Zwischenfälle – die Schicht wird abgelöst.')}
 function finish(a,txt){a.act=false;a.el.remove();if(a.tugEl){a.tugEl.remove();a.tugEl=null}if(a.tag)a.tag.remove();a.tag=null;AC=AC.filter(x=>x!==a);if(sel===a)select(null);if(txt)log(txt,'sys');dirty()}
 function occupants(r,me){return AC.filter(o=>o!==me&&o.act&&o.alt<60&&inRect(r,o.x,o.y))}
 function chooseExit(a){const r=RW[LAND];const T=a.T;const vEx=e=>(e.ang<50?15:7);
@@ -977,11 +977,36 @@ function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-(last||t))/100
  uiT+=dt;if(uiT>0.4&&G){uiT=0;live();stats();strips();schedule();atis();if(sel&&sel.path)drawRoute();if(sel&&!sel.act)select(null);if(_dirty){_dirty=false;panel()}}}
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speedMul=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.classList.toggle('on',x===b))});
 $('pz').onclick=()=>{if(!G||G.over)return;paused=!paused;$('pz').textContent=paused?'▶ Weiter':'⏸ Pause'};
+// ---- careful automatic controller used for the shift handover warm-up ----
+function busyRw(r,me){return AC.some(o=>o!==me&&o.act&&(o.alt<60&&inRect(r,o.x,o.y)||o.st==='roll'&&RW[o.rwy].pair===r.pair))}
+function autoATC(){for(const a of AC){if(!a.act||!a.req)continue;
+ if(a.req==='push')cmd(a,'push',{face:pushOpts(a)[0].fh});
+ else if(a.req==='taxi'||a.req==='taxiIn'){const v=suggestRoute(a);if(v.length)cmd(a,'taxi',{via:v})}
+ else if(a.req==='cross'){const r=RW[a.holdRw];if(r&&!busyRw(r,a)&&!AC.some(o=>o.st==='final'&&o.d<2.5*NM&&r.pair==='14/32'))cmd(a,'cross',{})}
+ else if(a.req==='dep'){const r=RW[a.rwy];if(!busyRw(r,a)&&!AC.some(o=>o.act&&o.st==='final'&&o.d<3.2*NM)&&!AC.some(o=>o.act&&o.st==='rollout'))cmd(a,'to',{})}
+ else if(a.req==='land'&&a.d<5*NM)cmd(a,'land',{});
+ else if(a.req==='freq')cmd(a,'dep',{})}}
+function handover(){const L=[];for(const a of AC){if(!a.act)continue;let t=`${a.cs} (${a.type}): ${ST[a.st]||a.st}`;
+  if(a.st==='final')t+=` ${(a.d/NM).toFixed(1)} NM`+(a.clr?', Landefreigabe erteilt':', noch keine Landefreigabe');
+  else if(['taxi','stopped'].includes(a.st))t+=` via ${routeTxt(a).join(' ')}`+(a.kind==='dep'?` zum Rollhalt ${a.rwy}`:` zum Stand ${a.stand?.short||''}`);
+  else if(a.st==='climb')t+=a.handed?' (an Departure übergeben)':'';
+  else if(['lineup','lined','roll','holdDep'].includes(a.st))t+=` Piste ${a.rwy}`+(a.toOK?', Startfreigabe erteilt':a.luOK?', Line-up erteilt':'');
+  if(a.req)t+=' – wartet auf dich';L.push(t)}return L}
 $('go').onclick=()=>{
- for(const a of AC){a.el.remove();if(a.tag)a.tag.remove()}AC=[];usedCS.clear();for(const s of STANDS){s.occ=null;s.res=false}simT=0;sel=null;
- G={score:0,mv:0,inc:0,ga:0,over:false,sched:[],nextArr:200,nextDep:30};initParked();planAhead();
- const first=G.sched.find(s=>s.k==='arr');if(first)first.t=150;
- paused=false;$('pz').textContent='⏸ Pause';$('dStart').hidden=true;$('log').innerHTML='';log('Zurich Tower 118.100 und Ground 121.905 besetzt. ARR 14, DEP 28/16.','sys');stats();dirty()};
+ for(const a of AC){a.el.remove();if(a.tag)a.tag.remove();if(a.tugEl)a.tugEl.remove()}AC=[];usedCS.clear();for(const s of STANDS){s.occ=null;s.res=false}simT=0;sel=null;
+ G={score:0,mv:0,inc:0,ga:0,over:false,sched:[],nextArr:40,nextDep:20,warm:true};initParked();planAhead();
+ const first=G.sched.find(s=>s.k==='arr');if(first)first.t=60;
+ $('go').textContent='Schichtübergabe läuft …';$('go').disabled=true;
+ setTimeout(()=>{
+  // ~12 minutes of airport operation before you take over
+  for(let i=0;i<7200;i++){step(0.1);if(i%10===0)autoATC();if(G.over)break}
+  G.warm=false;G.over=false;G.score=0;G.mv=0;G.inc=0;G.ga=0;
+  for(const a of AC){a._dz=1;if(a.req)a.reqT=simT}
+  $('go').disabled=false;$('go').textContent='Schicht beginnen';
+  paused=false;$('pz').textContent='⏸ Pause';$('dStart').hidden=true;$('log').innerHTML='';
+  log('Schichtübergabe: Zurich Tower 118.100 und Ground 121.905. ARR 14, DEP 28/16. Laufender Verkehr:','sys');
+  for(const t of handover())log(t,'sys');
+  stats();dirty();drawRoute()},30)};
 
 // ================= jet bridges: rectangular tubes =================
 function bridges(){
