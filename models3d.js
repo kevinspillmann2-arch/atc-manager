@@ -23,79 +23,79 @@ const SPEC={
  BCS1:{L:35.0,S:35.1,H:11.5,W:3.70,Hf:3.70,c0:1.15,nose:{l:5.6,tip:-.22,ps:1.9,pt:1.45,pb:2.4,ck:'a220'},tail:{l:9.5,ey:.42,er:.2},
   wing:{le:13.0,cr:5.6,ct:1.45,bt:17.4,sw:25,dih:5,k:.34,tei:4,y:-.62,tc:.14,tip:'raked',wh:0},
   eng:{x:[5.3],d:2.2,l:4.4,cl:.62,f:.62,k:'gtf'},vt:{c:5.4,ct:2.0,sw:39,z:6.8},ht:{s:11.6,c:3.3,ct:1.25,sw:33,dih:4,z:5.0,y:.18},
-  gear:{nz:4.3,wb:12.9,tr:6.6,w:2,dm:1.17,dn:.7},win:{p:.56,rows:[[.12,3.9,27.4]]},doors:[2.9,29.6]},
+  gear:{nz:4.3,wb:12.9,tr:6.6,w:2,dm:1.17,dn:.7},win:{p:.56,rows:[[.12,3.9,27.4]]},doors:[2.9,29.6],cg:[7.0,22.0]},
  BCS3:{L:38.7,S:35.1,H:11.5,W:3.70,Hf:3.70,c0:1.15,nose:{l:5.6,tip:-.22,ps:1.9,pt:1.45,pb:2.4,ck:'a220'},tail:{l:9.5,ey:.42,er:.2},
   wing:{le:15.0,cr:5.6,ct:1.45,bt:17.4,sw:25,dih:5,k:.34,tei:4,y:-.62,tc:.14,tip:'raked',wh:0},
   eng:{x:[5.3],d:2.2,l:4.4,cl:.62,f:.62,k:'gtf'},vt:{c:5.4,ct:2.0,sw:39,z:6.8},ht:{s:11.6,c:3.3,ct:1.25,sw:33,dih:4,z:5.0,y:.18},
-  gear:{nz:4.3,wb:15.4,tr:6.6,w:2,dm:1.17,dn:.7},win:{p:.56,rows:[[.12,3.9,31.1]]},doors:[2.9,15.9,33.3]},
+  gear:{nz:4.3,wb:15.4,tr:6.6,w:2,dm:1.17,dn:.7},win:{p:.56,rows:[[.12,3.9,31.1]]},doors:[2.9,15.9,33.3],cg:[7.5,25.5]},
  A319:{L:33.84,S:35.8,H:11.76,W:3.95,Hf:4.14,c0:1.2,nose:AIRBUS_NB_NOSE,tail:{l:10.6,ey:.36,er:.22},
   wing:{le:11.9,cr:6.1,ct:1.55,bt:17.05,sw:25,dih:5.1,k:.36,tei:3,y:-.6,tc:.15,tip:'shark',wh:2.43},
-  eng:{x:[5.75],d:2.1,l:4.4,cl:.56,f:.68,k:'cfm'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
-  gear:{nz:5.07,wb:11.04,tr:7.59,w:2,dm:1.14,dn:.76},win:{p:.533,rows:[[.12,4.2,26.6]]},doors:[3.0,28.6]},
+  eng:{x:[5.73],d:2.37,l:4.44,cl:.56,f:.68,k:'cfm'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
+  gear:{nz:5.07,wb:11.04,tr:7.59,w:2,dm:1.14,dn:.76},win:{p:.533,rows:[[.12,6.0,25.0]]},doors:[5.04,12.85,25.91],cg:[7.6,19.0]},
  A320:{L:37.57,S:35.8,H:11.76,W:3.95,Hf:4.14,c0:1.2,nose:AIRBUS_NB_NOSE,tail:{l:10.6,ey:.36,er:.22},
   wing:{le:13.7,cr:6.1,ct:1.55,bt:17.05,sw:25,dih:5.1,k:.36,tei:3,y:-.6,tc:.15,tip:'shark',wh:2.43},
-  eng:{x:[5.75],d:2.1,l:4.4,cl:.56,f:.68,k:'cfm'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
-  gear:{nz:5.07,wb:12.64,tr:7.59,w:2,dm:1.14,dn:.76},win:{p:.533,rows:[[.12,4.2,30.3]]},doors:[3.0,14.0,15.0,32.3]},
+  eng:{x:[5.73],d:2.37,l:4.44,cl:.56,f:.68,k:'cfm'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
+  gear:{nz:5.07,wb:12.64,tr:7.59,w:2,dm:1.14,dn:.76},win:{p:.533,rows:[[.12,6.0,28.9]]},doors:[5.04,14.43,15.28,29.64],cg:[8.16,22.69]},
  A20N:{L:37.57,S:35.8,H:11.76,W:3.95,Hf:4.14,c0:1.2,nose:AIRBUS_NB_NOSE,tail:{l:10.6,ey:.36,er:.22},
   wing:{le:13.7,cr:6.1,ct:1.55,bt:17.05,sw:25,dih:5.1,k:.36,tei:3,y:-.6,tc:.15,tip:'shark',wh:2.43},
-  eng:{x:[5.75],d:2.45,l:4.9,cl:.48,f:.7,k:'leap'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
-  gear:{nz:5.07,wb:12.64,tr:7.59,w:2,dm:1.14,dn:.76},win:{p:.533,rows:[[.12,4.2,30.3]]},doors:[3.0,14.0,15.0,32.3]},
+  eng:{x:[5.73],d:2.5,l:4.9,cl:.48,f:.7,k:'leap'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
+  gear:{nz:5.07,wb:12.64,tr:7.59,w:2,dm:1.14,dn:.76},win:{p:.533,rows:[[.12,6.0,28.9]]},doors:[5.04,14.43,15.28,29.64],cg:[8.16,22.69]},
  A321:{L:44.51,S:35.8,H:11.76,W:3.95,Hf:4.14,c0:1.2,nose:AIRBUS_NB_NOSE,tail:{l:10.6,ey:.36,er:.22},
   wing:{le:17.3,cr:6.3,ct:1.55,bt:17.05,sw:25,dih:5.1,k:.36,tei:3,y:-.6,tc:.15,tip:'shark',wh:2.43},
-  eng:{x:[5.75],d:2.1,l:4.4,cl:.56,f:.68,k:'cfm'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
-  gear:{nz:5.07,wb:16.9,tr:7.59,w:2,dm:1.27,dn:.76},win:{p:.533,rows:[[.12,4.2,37.2]]},doors:[3.0,12.7,23.1,39.3]},
+  eng:{x:[5.73],d:2.37,l:4.44,cl:.56,f:.68,k:'cfm'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
+  gear:{nz:5.07,wb:16.9,tr:7.59,w:2,dm:1.27,dn:.76},win:{p:.533,rows:[[.12,6.0,35.8]]},doors:[5.04,13.0,23.0,36.58],cg:[9.9,27.6]},
  A21N:{L:44.51,S:35.8,H:11.76,W:3.95,Hf:4.14,c0:1.2,nose:AIRBUS_NB_NOSE,tail:{l:10.6,ey:.36,er:.22},
   wing:{le:17.3,cr:6.3,ct:1.55,bt:17.05,sw:25,dih:5.1,k:.36,tei:3,y:-.6,tc:.15,tip:'shark',wh:2.43},
-  eng:{x:[5.75],d:2.45,l:4.9,cl:.48,f:.7,k:'leap'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
-  gear:{nz:5.07,wb:16.9,tr:7.59,w:2,dm:1.27,dn:.76},win:{p:.533,rows:[[.12,4.2,37.2]]},doors:[3.0,12.7,23.1,39.3]},
- B738:{L:39.47,S:35.79,H:12.55,W:3.76,Hf:4.01,c0:.95,nose:{l:6.6,tip:-.36,ps:1.6,pt:1.22,pb:2.0,ck:'boeing'},tail:{l:10.8,ey:.40,er:.24},
+  eng:{x:[5.73],d:2.5,l:4.9,cl:.48,f:.7,k:'leap'},vt:{c:5.9,ct:2.1,sw:41,z:7.4},ht:{s:12.45,c:3.9,ct:1.4,sw:34,dih:6,z:6.3,y:.05},
+  gear:{nz:5.07,wb:16.9,tr:7.59,w:2,dm:1.27,dn:.76},win:{p:.533,rows:[[.12,6.0,35.8]]},doors:[5.04,13.0,23.0,36.58],cg:[9.9,27.6]},
+ B738:{L:39.47,S:35.79,H:12.55,W:3.76,Hf:4.01,c0:1.45,nose:{l:6.6,tip:-.36,ps:1.6,pt:1.22,pb:2.0,ck:'boeing'},tail:{l:10.8,ey:.40,er:.24},
   wing:{le:14.9,cr:6.6,ct:1.25,bt:17.15,sw:25,dih:6,k:.30,tei:0,y:-.62,tc:.15,tip:'winglet',wh:2.47},
-  eng:{x:[4.9],d:2.05,l:4.3,cl:.46,f:.9,k:'cfm7'},vt:{c:6.6,ct:2.0,sw:38,z:8.0,df:1.7,dh:.1},ht:{s:14.35,c:4.3,ct:1.4,sw:33,dih:7,z:6.6,y:.12},
-  gear:{nz:3.3,wb:15.6,tr:5.72,w:2,dm:1.13,dn:.69},win:{p:.508,rows:[[.12,4.1,32.0]]},doors:[3.1,16.6,17.4,34.6]},
- E190:{L:36.24,S:28.72,H:10.57,W:3.01,Hf:3.35,c0:1.0,nose:{l:5.2,tip:-.26,ps:1.6,pt:1.35,pb:1.9,ck:'ejet'},tail:{l:9.2,ey:.42,er:.18},
+  eng:{x:[4.84],d:2.06,l:4.7,cl:.55,f:.88,k:'cfm7'},vt:{c:6.6,ct:2.0,sw:38,z:8.0,df:1.7,dh:.1},ht:{s:14.35,c:4.3,ct:1.4,sw:33,dih:7,z:6.6,y:.12},
+  gear:{nz:3.3,wb:15.6,tr:5.72,w:2,dm:1.13,dn:.69},win:{p:.508,rows:[[.12,4.6,32.4]]},doors:[3.9,16.6,17.4,33.6],cg:[8.5,25.5]},
+ E190:{L:36.24,S:28.72,H:10.55,W:3.01,Hf:3.35,c0:1.0,nose:{l:5.2,tip:-.26,ps:1.6,pt:1.35,pb:1.9,ck:'ejet'},tail:{l:9.2,ey:.42,er:.18},
   wing:{le:14.2,cr:5.3,ct:1.3,bt:13.65,sw:23.5,dih:5,k:.36,tei:5,y:-.62,tc:.14,tip:'blend',wh:1.55},
-  eng:{x:[5.0],d:1.75,l:3.7,cl:.72,f:.7,k:'tf'},vt:{c:5.0,ct:1.9,sw:42,z:6.2},ht:{s:10.0,c:3.0,ct:1.1,sw:33,dih:7,z:5.0,y:.25},
-  gear:{nz:3.3,wb:14.6,tr:5.94,w:2,dm:1.0,dn:.62},win:{p:.56,rows:[[.12,3.9,28.6]]},doors:[2.6,30.8]},
+  eng:{x:[5.0],d:1.75,l:3.7,cl:.72,f:.7,k:'tf'},vt:{c:5.0,ct:1.9,sw:42,z:6.2},ht:{s:12.08,c:3.2,ct:1.1,sw:33,dih:7,z:5.0,y:.25},
+  gear:{nz:3.3,wb:14.6,tr:5.94,w:2,dm:1.0,dn:.62},win:{p:.56,rows:[[.12,3.9,28.6]]},doors:[2.6,30.8],cg:[7.0,26.0]},
  E195:{L:38.65,S:28.72,H:10.55,W:3.01,Hf:3.35,c0:1.0,nose:{l:5.2,tip:-.26,ps:1.6,pt:1.35,pb:1.9,ck:'ejet'},tail:{l:9.2,ey:.42,er:.18},
   wing:{le:15.5,cr:5.3,ct:1.3,bt:13.65,sw:23.5,dih:5,k:.36,tei:5,y:-.62,tc:.14,tip:'blend',wh:1.55},
-  eng:{x:[5.0],d:1.75,l:3.7,cl:.72,f:.7,k:'tf'},vt:{c:5.0,ct:1.9,sw:42,z:6.2},ht:{s:10.0,c:3.0,ct:1.1,sw:33,dih:7,z:5.0,y:.25},
-  gear:{nz:3.3,wb:16.0,tr:5.94,w:2,dm:1.0,dn:.62},win:{p:.56,rows:[[.12,3.9,31.0]]},doors:[2.6,33.2]},
- E295:{L:41.5,S:35.12,H:10.9,W:3.01,Hf:3.35,c0:1.15,nose:{l:5.2,tip:-.26,ps:1.6,pt:1.35,pb:1.9,ck:'ejet'},tail:{l:9.4,ey:.42,er:.18},
+  eng:{x:[5.0],d:1.75,l:3.7,cl:.72,f:.7,k:'tf'},vt:{c:5.0,ct:1.9,sw:42,z:6.2},ht:{s:12.08,c:3.2,ct:1.1,sw:33,dih:7,z:5.0,y:.25},
+  gear:{nz:3.3,wb:16.0,tr:5.94,w:2,dm:1.0,dn:.62},win:{p:.56,rows:[[.12,3.9,31.0]]},doors:[2.6,33.2],cg:[7.0,28.0]},
+ E295:{L:41.6,S:35.12,H:10.78,W:3.01,Hf:3.35,c0:1.15,nose:{l:5.2,tip:-.26,ps:1.6,pt:1.35,pb:1.9,ck:'ejet'},tail:{l:9.4,ey:.42,er:.18},
   wing:{le:16.6,cr:5.6,ct:1.15,bt:17.56,sw:27,dih:5,k:.32,tei:4,y:-.62,tc:.14,tip:'raked',wh:0},
-  eng:{x:[5.4],d:2.25,l:4.3,cl:.6,f:.66,k:'gtf'},vt:{c:5.0,ct:1.9,sw:42,z:6.2},ht:{s:10.2,c:3.0,ct:1.1,sw:33,dih:7,z:5.0,y:.25},
-  gear:{nz:3.3,wb:17.4,tr:6.6,w:2,dm:1.1,dn:.65},win:{p:.56,rows:[[.12,3.9,33.6]]},doors:[2.6,36.0]},
+  eng:{x:[5.4],d:2.25,l:4.3,cl:.45,f:.66,k:'gtf'},vt:{c:5.0,ct:1.9,sw:42,z:6.2},ht:{s:10.0,c:3.0,ct:1.1,sw:33,dih:7,z:5.0,y:.25},
+  gear:{nz:3.3,wb:17.4,tr:6.6,w:2,dm:1.1,dn:.65},win:{p:.56,rows:[[.12,3.9,33.6]]},doors:[2.6,36.0],cg:[7.5,30.0]},
  CRJ9:{L:36.2,S:24.85,H:7.51,W:2.69,Hf:2.69,c0:.62,nose:{l:5.4,tip:-.1,ps:1.5,pt:1.25,pb:1.7,ck:'crj'},tail:{l:9.8,ey:.38,er:.16},
   wing:{le:16.6,cr:4.8,ct:1.1,bt:11.9,sw:26.5,dih:2.5,k:.34,tei:6,y:-.6,tc:.13,tip:'blend',wh:1.2},
   eng:{x:[0],d:1.45,l:3.9,cl:0,f:0,k:'tf',rear:{z:27.3,y:.45}},vt:{c:4.6,ct:2.6,sw:44,z:6.3,te:4.0},ht:{s:8.54,c:2.4,ct:1.0,sw:33,dih:-2,z:2.6,tee:1},
-  gear:{nz:2.7,wb:17.3,tr:4.05,w:2,dm:.87,dn:.6},win:{p:.51,rows:[[.12,3.3,27.0]]},doors:[2.3,29.0]},
+  gear:{nz:2.7,wb:17.3,tr:4.05,w:2,dm:.87,dn:.6},win:{p:.51,rows:[[.12,3.3,27.0]]},doors:[2.3,29.0],cg:[5.5,31.0]},
  B763:{L:54.94,S:47.57,H:15.85,W:5.03,Hf:5.41,c0:1.6,nose:{l:8.6,tip:-.3,ps:1.8,pt:1.35,pb:2.1,ck:'b767'},tail:{l:14.5,ey:.38,er:.3},
   wing:{le:20.9,cr:9.8,ct:2.3,bt:22.3,sw:31.5,dih:6,k:.33,tei:2,y:-.6,tc:.15,tip:'winglet',wh:3.4},
-  eng:{x:[7.85],d:2.85,l:5.6,cl:.9,f:.72,k:'cf6'},vt:{c:8.6,ct:3.0,sw:40,z:10.4},ht:{s:18.62,c:5.8,ct:1.9,sw:36,dih:7,z:8.8,y:.12},
-  gear:{nz:6.1,wb:22.76,tr:9.30,w:4,dm:1.17,dn:.95},win:{p:.508,rows:[[.12,5.6,47.2]]},doors:[4.1,15.2,27.3,48.8]},
+  eng:{x:[7.7],d:2.68,l:6.22,cl:.9,f:.72,k:'cf6'},vt:{c:8.6,ct:3.0,sw:40,z:10.4},ht:{s:18.62,c:5.8,ct:1.9,sw:36,dih:7,z:8.8,y:.12},
+  gear:{nz:6.1,wb:22.76,tr:9.30,w:4,dm:1.17,dn:.95},win:{p:.508,rows:[[.12,5.6,47.2]]},doors:[4.1,15.2,27.3,48.8],cg:[11.0,36.0]},
  A333:{L:63.69,S:60.3,H:16.79,W:5.64,Hf:5.64,c0:1.75,nose:{l:9.5,tip:-.28,ps:2.1,pt:1.55,pb:2.3,ck:'airbus'},tail:{l:16.5,ey:.36,er:.3},
   wing:{le:23.6,cr:10.6,ct:2.3,bt:29.0,sw:30,dih:5.6,k:.35,tei:3,y:-.6,tc:.15,tip:'winglet',wh:2.74},
-  eng:{x:[9.37],d:3.0,l:5.7,cl:.9,f:.72,k:'rr'},vt:{c:9.0,ct:3.3,sw:43,z:11.8},ht:{s:19.4,c:6.3,ct:2.1,sw:34,dih:6,z:10.5,y:.05},
-  gear:{nz:6.6,wb:25.6,tr:10.69,w:4,dm:1.4,dn:1.05},win:{p:.533,rows:[[.12,6.2,56.0]]},doors:[4.6,17.9,38.4,57.6]},
+  eng:{x:[9.37],d:3.1,l:7.0,cl:.9,f:.66,k:'rr'},vt:{c:9.0,ct:3.3,sw:43,z:11.8},ht:{s:19.06,c:6.3,ct:2.1,sw:34,dih:6,z:10.5,y:.05},
+  gear:{nz:6.6,wb:25.37,tr:10.69,w:4,dm:1.4,dn:1.05},win:{p:.533,rows:[[.12,6.2,56.0]]},doors:[4.6,17.9,38.4,57.6],cg:[13.0,43.0]},
  A343:{L:63.69,S:60.3,H:16.91,W:5.64,Hf:5.64,c0:1.75,nose:{l:9.5,tip:-.28,ps:2.1,pt:1.55,pb:2.3,ck:'airbus'},tail:{l:16.5,ey:.36,er:.3},
   wing:{le:23.6,cr:10.6,ct:2.3,bt:29.0,sw:30,dih:5.6,k:.35,tei:3,y:-.6,tc:.15,tip:'winglet',wh:2.74},
-  eng:{x:[9.9,17.9],d:2.15,l:5.0,cl:.95,f:.72,k:'cfm56c'},vt:{c:9.0,ct:3.3,sw:43,z:11.8},ht:{s:19.4,c:6.3,ct:2.1,sw:34,dih:6,z:10.5,y:.05},
-  gear:{nz:6.6,wb:25.4,tr:10.69,w:4,dm:1.4,dn:1.05,c:[2,-.3]},win:{p:.533,rows:[[.12,6.2,56.0]]},doors:[4.6,17.9,38.4,57.6]},
+  eng:{x:[9.4,19.5],d:2.37,l:4.95,cl:.95,f:.72,k:'cfm56c'},vt:{c:9.0,ct:3.3,sw:43,z:11.8},ht:{s:19.06,c:6.3,ct:2.1,sw:34,dih:6,z:10.5,y:.05},
+  gear:{nz:6.6,wb:25.37,tr:10.69,w:4,dm:1.4,dn:1.05,c:[2,-.3]},win:{p:.533,rows:[[.12,6.2,56.0]]},doors:[4.6,17.9,38.4,57.6],cg:[13.0,43.0]},
  A359:{L:66.8,S:64.75,H:17.05,W:5.96,Hf:6.09,c0:1.8,nose:{l:10.2,tip:-.3,ps:1.8,pt:1.38,pb:2.1,ck:'a350'},tail:{l:17.0,ey:.36,er:.32},
   wing:{le:25.4,cr:11.6,ct:2.0,bt:30.6,sw:31.9,dih:6,k:.34,tei:2,y:-.6,tc:.14,tip:'curve',wh:2.4},
   eng:{x:[10.5],d:3.55,l:6.4,cl:.95,f:.74,k:'xwb'},vt:{c:9.6,ct:3.2,sw:44,z:12.2},ht:{s:18.8,c:6.6,ct:2.0,sw:36,dih:7,z:11.0,y:.05},
-  gear:{nz:6.9,wb:28.7,tr:10.6,w:4,dm:1.4,dn:1.05},win:{p:.533,rows:[[.12,6.6,59.0]]},doors:[4.9,18.6,41.5,61.1]},
+  gear:{nz:6.9,wb:28.66,tr:10.6,w:4,dm:1.4,dn:1.05},win:{p:.533,rows:[[.12,6.6,59.0]]},doors:[4.9,18.6,41.5,61.1],cg:[13.5,45.0]},
  B77W:{L:73.86,S:64.8,H:18.5,W:6.19,Hf:6.2,c0:1.9,nose:{l:10.4,tip:-.26,ps:2.0,pt:1.5,pb:2.2,ck:'b777'},tail:{l:18.3,ey:.38,er:.36},
   wing:{le:28.9,cr:12.8,ct:2.4,bt:29.6,sw:31.6,dih:6,k:.30,tei:2,y:-.62,tc:.15,tip:'raked',wh:0},
-  eng:{x:[9.75],d:4.1,l:7.4,cl:.9,f:.66,k:'ge90'},vt:{c:10.4,ct:3.7,sw:42,z:13.6},ht:{s:21.5,c:7.2,ct:2.3,sw:36,dih:7,z:12.1,y:.08},
-  gear:{nz:7.4,wb:31.2,tr:10.97,w:6,dm:1.32,dn:1.1},win:{p:.508,rows:[[.12,6.3,66.2]]},doors:[5.2,16.8,34.0,47.6,67.9]},
+  eng:{x:[9.93],d:4.0,l:7.3,cl:.9,f:.66,k:'ge90'},vt:{c:10.4,ct:3.7,sw:42,z:13.6},ht:{s:21.35,c:7.2,ct:2.3,sw:36,dih:7,z:12.1,y:.08},
+  gear:{nz:7.4,wb:31.2,tr:10.97,w:6,dm:1.32,dn:1.1},win:{p:.508,rows:[[.12,6.3,66.2]]},doors:[5.2,16.8,34.0,47.6,67.9],cg:[14.0,50.0]},
  B789:{L:62.81,S:60.12,H:17.02,W:5.77,Hf:5.97,c0:1.75,nose:{l:9.0,tip:-.18,ps:1.55,pt:1.2,pb:1.8,ck:'b787'},tail:{l:16.0,ey:.38,er:.3},
   wing:{le:23.7,cr:10.4,ct:1.8,bt:27.5,sw:32.2,dih:6.5,k:.33,tei:2,y:-.62,tc:.14,tip:'raked',wh:0},
-  eng:{x:[9.85],d:3.35,l:6.3,cl:.95,f:.74,k:'b787'},vt:{c:9.2,ct:3.0,sw:44,z:11.3},ht:{s:19.0,c:6.2,ct:1.9,sw:37,dih:7,z:10.2,y:.08},
-  gear:{nz:6.7,wb:25.6,tr:9.8,w:4,dm:1.32,dn:1.0},win:{p:.61,rows:[[.12,6.4,55.4]]},doors:[4.9,16.0,39.0,57.0]},
+  eng:{x:[9.85],d:3.35,l:6.3,cl:.95,f:.74,k:'b787'},vt:{c:9.2,ct:3.0,sw:44,z:11.3},ht:{s:19.81,c:6.2,ct:1.9,sw:37,dih:7,z:10.2,y:.08},
+  gear:{nz:6.7,wb:25.83,tr:9.8,w:4,dm:1.32,dn:1.0},win:{p:.61,rows:[[.12,6.4,55.4]]},doors:[4.9,16.0,39.0,57.0],cg:[12.5,44.0]},
  A388:{L:72.72,S:79.75,H:24.09,W:7.14,Hf:8.41,c0:2.0,nose:{l:11.5,tip:-.5,ps:2.2,pt:2.3,pb:2.4,ck:'a380'},tail:{l:20.0,ey:.30,er:.36},
   wing:{le:26.4,cr:17.0,ct:4.1,bt:39.75,sw:33.5,dih:5.6,k:.36,tei:5,y:-.66,tc:.14,tip:'fence',wh:1.6},
-  eng:{x:[14.4,25.6],d:3.35,l:5.9,cl:1.85,f:.72,k:'rr'},vt:{c:14.6,ct:5.3,sw:40,z:16.4},ht:{s:30.37,c:10.2,ct:3.2,sw:36,dih:7,z:14.6,y:.0},
-  gear:{nz:7.6,wb:33.6,tr:12.46,w:4,dm:1.4,dn:1.27,b:[5.26,6,-3.2]},win:{p:.533,rows:[[-.16,6.3,64.6],[.5,9.0,62.0]]},doors:[5.0,16.6,30.2,44.0,57.4],ud:[11.5,40.0,60.0]}
+  eng:{x:[13.9,27.0],d:3.2,l:6.4,cl:1.85,f:.72,k:'rr'},vt:{c:14.6,ct:5.3,sw:40,z:16.4},ht:{s:30.37,c:10.2,ct:3.2,sw:36,dih:7,z:14.6,y:.0},
+  gear:{nz:7.6,wb:33.6,tr:12.46,w:4,dm:1.4,dn:1.27,b:[5.26,6,-3.2]},win:{p:.533,rows:[[-.16,6.3,64.6],[.5,9.0,62.0]]},doors:[5.0,16.6,30.2,44.0,57.4],ud:[11.5,40.0,60.0],cg:[13.0,50.0]}
 };
 
 /* ---------------- geometry helpers ---------------- */
@@ -105,10 +105,11 @@ function mkGeo(pos,idx,cols){const G=new THREE.BufferGeometry();G.setAttribute('
 function paint(geo,hex){const c=new THREE.Color(hex);const n=geo.attributes.position.count;const a=new Float32Array(n*3);for(let i=0;i<n;i++){a[i*3]=c.r;a[i*3+1]=c.g;a[i*3+2]=c.b}geo.setAttribute('color',new THREE.BufferAttribute(a,3));return geo}
 function std(geo,hex,m){let G=geo.index?geo.toNonIndexed():geo;if(m)G.applyMatrix4(m);for(const k of Object.keys(G.attributes))if(!['position','normal'].includes(k))G.deleteAttribute(k);if(!G.attributes.normal)G.computeVertexNormals();return paint(G,hex)}
 // loft rings (arrays of [x,y,z]) into a surface; closed = ring wraps
-function loft(rings,closed,hex,capA,capB){const pos=[],idx=[];const n=rings[0].length;for(const r of rings)for(const p of r)pos.push(p[0],p[1],p[2]);
+function loft(rings,closed,hex,capA,capB,colFn){const pos=[],idx=[];const n=rings[0].length;for(const r of rings)for(const p of r)pos.push(p[0],p[1],p[2]);let cols=null;if(colFn){cols=[];const C=new THREE.Color();for(let i=0;i<rings.length;i++)for(let j=0;j<n;j++){C.setHex(colFn(i,j));cols.push(C.r,C.g,C.b)}}
  const m=closed?n:n-1;for(let i=0;i<rings.length-1;i++)for(let j=0;j<m;j++){const a=i*n+j,b=i*n+(j+1)%n,c=(i+1)*n+j,d=(i+1)*n+(j+1)%n;idx.push(a,c,b,b,c,d)}
  const cap=(ri,flip)=>{const base=pos.length/3;let cx=0,cy=0,cz=0;for(const p of rings[ri]){cx+=p[0];cy+=p[1];cz+=p[2]}pos.push(cx/n,cy/n,cz/n);for(let j=0;j<n;j++){const a=ri*n+j,b=ri*n+(j+1)%n;flip?idx.push(base,b,a):idx.push(base,a,b)}};
  if(capA)cap(0,false);if(capB)cap(rings.length-1,true);
+ if(cols){const C=new THREE.Color(hex);while(cols.length<pos.length)cols.push(C.r,C.g,C.b);return mkGeo(pos,idx,cols)}
  const G=mkGeo(pos,idx);return paint(G,hex)}
 const M=(x=0,y=0,z=0,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),new THREE.Vector3(sx,sy,sz));
 // NACA 4-digit style section, returns [x along chord 0..1, y] closed loop (upper TE->LE->lower TE)
@@ -117,9 +118,9 @@ function airfoil(t,camber=0.02,N=12){const up=[],lo=[];for(let i=0;i<=N;i++){con
 const AFH={wing:airfoil(1,0.022),tail:airfoil(1,0)},AFL={wing:airfoil(1,0.022,4),tail:airfoil(1,0,3)};let AF=AFH;
 
 /* ---------------- builder ---------------- */
-function build(type,tailHex,lo){AF=lo?AFL:AFH;
+function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv};const tailHex=liv.tail;
  const P=SPEC[type]||SPEC.A320;const L=P.L,h=L/2,W=P.W,Hf=P.Hf,R=Hf/2,Rw=W/2,Hc=P.c0+R;
- const WHITE=0xf3f5f7,GREY=0xd2d7dc,METAL=0xb8bec4,DARK=0x1c2731,TYRE=0x1e2124,HUB=0xa9b0b6;
+ const WHITE=liv.body||0xf3f5f7,GREY=0xd2d7dc,METAL=0xb8bec4,DARK=0x1c2731,TYRE=0x1e2124,HUB=0xa9b0b6;
  const out={static:[],gears:[],flaps:[],spoils:[],info:{}};const S=out.static;
  /* ----- fuselage ----- */
  const n=P.nose,tl=P.tail,zt0=L-tl.l;
@@ -131,7 +132,9 @@ function build(type,tailHex,lo){AF=lo?AFL:AFH;
  out.fp=fp;out.sec=sec;
  {const zs=[];const nN=lo?9:34,nT=lo?7:26;for(let i=0;i<=nN;i++)zs.push(-h+Math.pow(i/nN,1.7)*n.l);const mid=Math.max(2,Math.round((zt0-n.l)/6));for(let i=1;i<mid;i++)zs.push(-h+n.l+(zt0-n.l)*i/mid);for(let i=0;i<=nT;i++)zs.push(-h+zt0+tl.l*i/nT);
   const SEG=lo?14:44;const rings=zs.map((z,i)=>{const r=[];for(let j=0;j<SEG;j++){const th=j/SEG*Math.PI*2;const p=fp(z,th);if(i===0){p[0]*=0.001}r.push(p)}return r});
-  S.push(loft(rings,true,WHITE,false,true))}
+  const colFn=(liv.belly||liv.line)?(i,j)=>{const th=j/SEG*Math.PI*2,c=Math.cos(th),zn=zs[i]+h;const a=Math.acos(c)/D2R;
+   if(liv.line&&a>97&&a<104&&zn>n.l*0.55&&zn<L-tl.l*0.6)return liv.line;if(liv.belly&&c<-0.42&&zn>n.l*0.3)return liv.belly;return WHITE}:null;
+  S.push(loft(rings,true,WHITE,false,true,colFn))}
  /* surface patches (windows, doors) */
  const patch=(z0,z1,a0,a1,off,hex,nz=3,na=3)=>{const rings=[];for(let i=0;i<=nz;i++){const z=lerp(z0,z1,i/nz);const r=[];for(let j=0;j<=na;j++)r.push(fp(z,lerp(a0,a1,j/na)*D2R,off));rings.push(r)}return loft(rings,false,hex)};
  const quad=(pts,off,hex)=>{// pts: 4 corners [zFromNose, angleDeg] in order
@@ -148,14 +151,24 @@ function build(type,tailHex,lo){AF=lo?AFL:AFH;
   ejet:[[[1.28,4],[1.28,32],[1.6,36],[1.6,4]],[[1.65,40],[1.65,62],[2.05,61],[2.05,45]],[[2.1,47],[2.1,61],[2.4,60],[2.4,50]]],
   crj:[[[1.5,4],[1.5,32],[1.95,36],[1.95,4]],[[2.0,40],[2.0,62],[2.5,61],[2.5,45]],[[2.56,47],[2.56,60],[2.9,59],[2.9,50]]]};
  const ck=CK[n.ck]||CK.airbus;if(!lo){
- if(ck==='mask'){for(const s of[-1,1]){S.push(quad([[1.14,0],[1.14,s*50],[1.52,s*56],[1.52,0]].map(p=>[p[0]*R,p[1]]),0.03,DARK));S.push(quad([[1.55,s*44],[1.55,s*63],[2.05,s*62],[2.05,s*50]].map(p=>[p[0]*R,p[1]]),0.03,DARK))}}
- else for(const s of[-1,1])for(const w of ck)S.push(quad(w.map(p=>[p[0]*R,p[1]*s]),0.03,DARK));
+ const pane=(w,s)=>{const pts=w.map(p=>[p[0]*R,p[1]*s]);const cz=pts.reduce((a,p)=>a+p[0],0)/4,ca=pts.reduce((a,p)=>a+p[1],0)/4;
+  const grow=(k,dz)=>pts.map(([z,a])=>[cz+(z-cz)*k+Math.sign(z-cz)*dz,ca+(a-ca)*k]);
+  S.push(quad(grow(1.0,0.06).map(([z,a])=>[z,a+(a>ca?1.6:-1.6)*Math.sign(s)*Math.sign(s)]),0.022,0x59636c));S.push(quad(pts,0.034,0x18222c));
+  S.push(quad(grow(0.55,0).map(([z,a])=>[z-0.02,a]),0.038,0x2b3a48))};
+ if(ck==='mask'){for(const s of[-1,1]){S.push(quad([[1.14,0],[1.14,s*50],[1.52,s*56],[1.52,0]].map(p=>[p[0]*R,p[1]]),0.03,DARK));S.push(quad([[1.55,s*44],[1.55,s*63],[2.05,s*62],[2.05,s*50]].map(p=>[p[0]*R,p[1]]),0.03,DARK));
+   for(const w of[[[1.17,3],[1.17,s*24],[1.48,s*27],[1.48,3]],[[1.18,s*27],[1.18,s*47],[1.49,s*52],[1.49,s*30]]])S.push(quad(w.map(p=>[p[0]*R,p[1]*(p[1]===3?s:1)]),0.036,0x101820))}}
+ else for(const s of[-1,1])for(const w of ck)pane(w,s);
  // cabin windows (dark) and doors
  for(const[ry,z0,z1]of P.win.rows){const y=ry*R;// angle at which the surface reaches this height on the cylinder
   const th=Math.acos(clamp(y/R,-1,1));const da=0.22/R/D2R,dz=0.36;
-  for(let z=z0;z<=z1;z+=P.win.p){if(P.doors.some(d=>Math.abs(d-z)<0.75)&&ry<0.4)continue;if(P.ud&&ry>=0.4&&P.ud.some(d=>Math.abs(d-z)<0.75))continue;
+  for(let z=z0;z<=z1;z+=P.win.p){if(P.doors.some(d=>Math.abs(d-z)<(R>2.3||d===P.doors[0]||d===P.doors[P.doors.length-1]?0.8:0.5))&&ry<0.4)continue;if(P.ud&&ry>=0.4&&P.ud.some(d=>Math.abs(d-z)<0.75))continue;
    for(const s of[-1,1])S.push(patch(-h+z-0.13,-h+z+0.13,s*(th/D2R-da*0.8),s*(th/D2R+da*0.8),0.02,0x26313b,1,1))}}
- for(const s of[-1,1]){for(const d of P.doors){const th=Math.acos(0.02)/D2R,da=1.95/R/D2R/2;S.push(patch(-h+d-0.48,-h+d+0.48,s*(th-da*0.88),s*(th+da*1.05),0.012,0xaeb5bb,1,2));S.push(patch(-h+d-0.42,-h+d+0.42,s*(th-da*0.82),s*(th+da*0.98),0.02,WHITE,1,2));S.push(patch(-h+d-0.11,-h+d+0.11,s*(th-da*0.32),s*(th-da*0.08),0.028,0x26313b,1,1))}
+ const door=(s,d,yc,w,hgt,win)=>{const th=Math.acos(clamp(yc,-1,1))/D2R,da=hgt/R/D2R/2,m=0.045/R/D2R;
+  S.push(patch(-h+d-w/2,-h+d+w/2,s*(th-da),s*(th+da),0.012,0x9aa2aa,1,2));S.push(patch(-h+d-w/2+0.045,-h+d+w/2-0.045,s*(th-da+m),s*(th+da-m),0.02,WHITE,1,2));
+  if(win)S.push(patch(-h+d-0.12,-h+d+0.12,s*(th-da*0.42),s*(th-da*0.16),0.028,0x26313b,1,1));
+  S.push(patch(-h+d+w/2-0.22,-h+d+w/2-0.1,s*(th+da*0.02),s*(th+da*0.1),0.026,0x6d757d,1,1))};
+ for(const s of[-1,1]){for(const d of P.doors){const big=d===P.doors[0]||d===P.doors[P.doors.length-1]||R>2.3;door(s,d,0.04,big?1.0:0.62,big?1.95:1.4,true)}
+  if(s>0&&P.cg)for(const d of P.cg)door(s,d,-0.5,R>2.3?2.7:1.4,R>2.3?1.7:1.2,false);
   if(P.ud)for(const d of P.ud){const th=Math.acos(.5)/D2R,da=1.9/R/D2R/2;S.push(patch(-h+d-0.48,-h+d+0.48,s*(th-da),s*(th+da),0.012,0xaeb5bb,1,2));S.push(patch(-h+d-0.42,-h+d+0.42,s*(th-da*.94),s*(th+da*.94),0.02,WHITE,1,2))}}
  }
  // belly / wing-body fairing
@@ -182,7 +195,7 @@ function build(type,tailHex,lo){AF=lo?AFL:AFH;
    const sc=ext>0?clamp(ext/Math.max(0.01,pts[N][0]),0.3,3):1;
    const rings2=pts.map(([dx,dy,phi,sl],i)=>{const t=i/N,c=lerp(ct,ct*cTip,Math.pow(t,0.8)),le=tipLE+sl*tan(swp)*0.9;
     return AF.wing.map(([u,v])=>{const th=v*c*0.09;return[s*(b+dx*sc-Math.sin(phi)*th),tY+dy+Math.cos(phi)*th,le+u*c]})});
-   S.push(loft(rings2,true,wg.tip==='curve'?0xdfe3e7:tailHex,false,true))}
+   S.push(loft(rings2,true,wg.tip==='curve'?0xdfe3e7:(liv.wl??tailHex),false,true))}
   if(wg.tip==='fence'){const c=ct*1.15;for(const[dy,hh]of[[0,wg.wh],[0,-0.8]]){const r=[];for(const k of[0,1]){r.push(AF.tail.map(([u,v])=>[s*(b+0.05+v*c*0.08),tY+(k?hh:0),tipLE-0.4+u*c+(k?Math.abs(hh)*0.9:0)]))}S.push(loft(r,true,tailHex,true,true))}}
   // flap track fairings
   if(!lo)for(const f of[0.22,0.42,0.6,0.76]){const x=x0+(b-x0)*f;const te=TEz(x),y=wy(x)-chord(x)*thick(x)*0.35,len=chord(x)*0.55;const rings3=[];for(let i=0;i<=8;i++){const t=i/8,z=te-len*0.55+t*len,r=0.22*Math.sin(Math.PI*Math.pow(t,0.6))+0.02;const rr=[];for(let j=0;j<10;j++){const a=j/10*Math.PI*2;rr.push([s*x+Math.cos(a)*r*0.7,y-r*0.9+Math.sin(a)*r*1.4,z])}rings3.push(rr)}S.push(loft(rings3,true,0xd7dce0))}
@@ -206,7 +219,7 @@ function build(type,tailHex,lo){AF=lo?AFL:AFH;
   const geos=[];
   // lip (metal), cowl (white), inner duct (dark)
   geos.push(loft([ring(0.80,0.012,flat),ring(0.86,0,flat),ring(0.95,0.03,flat)],true,METAL));
-  geos.push(loft(outer.slice(1).map(([rr,zz])=>ring(rr,zz,flat)),true,WHITE));
+  geos.push(loft(outer.slice(1).map(([rr,zz])=>ring(rr,zz,flat)),true,liv.eng||0xeef1f3));
   geos.push(loft([ring(0.8,0.012,flat),ring(0.78,0.09,flat)],true,0x2a3035,false,false));
   // fan face + spinner
   geos.push(std(new THREE.CircleGeometry(r*0.78,26),0x30363c,M(xc,yc,zf+0.09*l,0,Math.PI,0)));
@@ -234,8 +247,9 @@ function build(type,tailHex,lo){AF=lo?AFL:AFH;
  // place the fin so that its tip trailing edge ends just ahead of the tail cone end (te)
  let zV=h-V.z,vRootY,vH;for(let it=0;it<4;it++){vRootY=Math.min(topAt(zV),topAt(zV+V.c))-0.15;vH=P.H-vRootY;zV=h-(V.te??0.4)-V.ct-vH*tan(V.sw)}
  vRootY=Math.min(topAt(zV),topAt(zV+V.c))-0.15;vH=P.H-vRootY;const vtipLE=zV+vH*tan(V.sw);
- const vt=[];for(let i=0;i<=4;i++){const t=i/4,y=vRootY+t*vH,c=lerp(V.c,V.ct,t),le=lerp(zV,vtipLE,t);vt.push(AF.tail.map(([u,v])=>[v*c*0.11,y,le+u*c]))}
- S.push(loft(vt,true,tailHex,true,true));
+ const finRing=t=>{const y=vRootY+t*vH,c=lerp(V.c,V.ct,t),le=lerp(zV,vtipLE,t);return AF.tail.map(([u,v])=>[v*c*0.11,y,le+u*c])};
+ const T2=liv.tail2??tailHex;const bands={band:[[0,.52,tailHex],[.52,.68,T2],[.68,1,tailHex]],top:[[0,.74,tailHex],[.74,1,T2]],root:[[0,.2,T2],[.2,1,tailHex]],white:[[0,.3,WHITE],[.3,1,tailHex]]}[liv.fin]||[[0,1,tailHex]];
+ for(const[t0,t1,col]of bands){const rr=[];for(let k=0;k<=3;k++)rr.push(finRing(lerp(t0,t1,k/3)));S.push(loft(rr,true,col,t0===0,t1===1))}
  // dorsal fillet
  {const r=[];const dl=V.df||0.75,dh=V.dh||0.18;for(let i=0;i<=6;i++){const t=i/6,z=zV-V.c*(dl-0.2)+t*V.c*dl,hh=Math.pow(t,1.6)*vH*dh;const top=topAt(z)-0.05;r.push([[-0.12,top,z],[0,top+hh,z],[0.12,top,z]])}S.push(loft(r,false,tailHex))}
  const Ht=P.ht,zH=h-Ht.z;const hRootY=Ht.tee?P.H-0.25:Hc+sec(zH+Ht.c*0.4)[0]+Ht.y*R;
@@ -244,21 +258,43 @@ function build(type,tailHex,lo){AF=lo?AFL:AFH;
  // APU exhaust
  S.push(std(new THREE.CircleGeometry(tl.er*0.8,14),0x3a3f44,M(0,Hc+tl.ey*R,h+0.01)));
  /* ----- landing gear ----- */
- const G=P.gear,zN=-h+G.nz,zMn=zN+G.wb;
- const wheel=(d,w,x,y,z)=>{const t=new THREE.CylinderGeometry(d/2,d/2,w,lo?8:18);t.rotateZ(Math.PI/2);const hb=new THREE.CylinderGeometry(d*0.28,d*0.28,w+0.02,lo?6:12);hb.rotateZ(Math.PI/2);return[std(t,TYRE,M(x,y,z)),std(hb,HUB,M(x,y,z))]};
- const strut=(x,y0,y1,z,r)=>std(new THREE.CylinderGeometry(r,r*0.85,y0-y1,8),0x9ea5ab,M(x,(y0+y1)/2,z));
- // nose gear (pivot at top, retracts forward)
- {const top=Hc-R*0.8,ax=G.dn/2,geos=[strut(0,0,-(top-ax),0,0.1)];for(const s of[-1,1])geos.push(...wheel(G.dn,0.28,s*0.27,-(top-ax),0.18));geos.push(std(new THREE.BoxGeometry(0.62,0.12,0.5),0x9ea5ab,M(0,-(top-ax)+G.dn*0.52,0.18)));
+ const G=P.gear,zN=-h+G.nz,zMn=zN+G.wb;const STRUT=0x8f979e,CHROME=0xd5dbe0,LINK=0x6f777e;
+ const cyl=(r1,r2,len,col,x,y,z,rx=0,rz=0,seg=10)=>std(new THREE.CylinderGeometry(r1,r2,len,lo?6:seg),col,M(x,y,z,rx,0,rz));
+ const box=(w,hh,d,col,x,y,z,rx=0,ry=0,rz=0)=>std(new THREE.BoxGeometry(w,hh,d),col,M(x,y,z,rx,ry,rz));
+ const wheel=(d,w,x,y,z)=>{const t=new THREE.CylinderGeometry(d/2,d/2,w,lo?8:20);t.rotateZ(Math.PI/2);const out=[std(t,TYRE,M(x,y,z))];
+  if(!lo){const sw=new THREE.CylinderGeometry(d*0.43,d*0.43,w+0.012,16);sw.rotateZ(Math.PI/2);out.push(std(sw,0x2c3034,M(x,y,z)));
+   const hb=new THREE.CylinderGeometry(d*0.3,d*0.3,w+0.03,14);hb.rotateZ(Math.PI/2);out.push(std(hb,HUB,M(x,y,z)));
+   const cap=new THREE.CylinderGeometry(d*0.1,d*0.1,w+0.06,8);cap.rotateZ(Math.PI/2);out.push(std(cap,0x7d858c,M(x,y,z)))}
+  else{const hb=new THREE.CylinderGeometry(d*0.3,d*0.3,w+0.02,6);hb.rotateZ(Math.PI/2);out.push(std(hb,HUB,M(x,y,z)))}return out};
+ // nose gear: strut, chrome piston, torque link, twin wheels, taxi light, two gear doors (pivot at top, retracts forward)
+ {const top=Hc-R*0.82,ax=G.dn/2,drop=-(top-ax),geos=[];const mid=drop*0.45;
+  geos.push(cyl(0.13,0.13,-mid,STRUT,0,mid/2,0),cyl(0.08,0.08,-(drop-mid)+0.05,CHROME,0,(mid+drop)/2,0.05));
+  if(!lo){geos.push(box(0.06,0.5,0.06,LINK,0,drop*0.72,-0.14,0.5),box(0.1,0.1,0.32,LINK,0,drop*0.5,0.18),cyl(0.05,0.05,Math.abs(drop)*0.7,LINK,0,drop*0.35,-0.55,-0.6));
+   geos.push(box(0.22,0.14,0.1,0xeeeeee,0,drop*0.38,-0.16),box(0.18,0.1,0.02,0xfff6c8,0,drop*0.38,-0.215));
+   for(const sx of[-1,1])geos.push(box(0.03,Math.abs(drop)*0.42,G.dn*1.2,WHITE,sx*R*0.2,drop*0.16,0.25,0,0,sx*0.1))}
+  geos.push(box(0.62,0.12,0.18,STRUT,0,drop,0.05));for(const sx of[-1,1])geos.push(...wheel(G.dn,G.dn*0.36,sx*(0.2+G.dn*0.18),drop,0.05));
   out.gears.push({geos,pivot:[0,top,zN],axis:'x',dir:1})}
- // main gear legs (pivot inside wing, retract inwards)
- const legTop=xx=>wy(xx)-0.2;
- const mainLeg=(x,z,wheels,dm,sideways)=>{const top=sideways?legTop(Math.abs(x)):Hc-R*0.7,geos=[];const ax=dm/2;const drop=-(top-ax);geos.push(strut(0,0,drop+0.1,0,wheels>2?0.2:0.15));
-  const axles=wheels/2,spacing=dm*1.2;const bl=(axles-1)*spacing;if(axles>1)geos.push(std(new THREE.BoxGeometry(0.28,0.28,bl+0.4),0x8c939a,M(0,drop,0)));
-  for(let a=0;a<axles;a++){const zz=(a-(axles-1)/2)*spacing;for(const s of[-1,1])geos.push(...wheel(dm,dm*0.38,s*(dm*0.33+0.1),drop,zz))}
+ // main legs (pivot in the wing, retract inwards) and body gears
+ const legTop=xx=>wy(xx)-0.15;
+ const mainLeg=(x,z,wheels,dm,sideways)=>{const top=sideways?legTop(Math.abs(x)):Hc-R*0.7,geos=[];const ax=dm/2,drop=-(top-ax),sgn=Math.sign(x)||1;const r=wheels>2?0.2:0.15;
+  const mid=drop*0.5;geos.push(cyl(r,r,-mid,STRUT,0,mid/2,0),cyl(r*0.68,r*0.68,-(drop-mid)+0.1,CHROME,0,(mid+drop)/2+0.05,0));
+  const axles=wheels/2,spacing=dm*1.15;const bl=(axles-1)*spacing;
+  if(axles>1){geos.push(box(0.26,0.26,bl+0.5,STRUT,0,drop,0));if(!lo)geos.push(box(0.08,0.5,0.08,LINK,0,drop*0.85,0.4,0.6))}
+  else if(!lo)geos.push(box(0.4,0.16,0.18,STRUT,0,drop,0));
+  for(let a=0;a<axles;a++){const zz=(a-(axles-1)/2)*spacing;for(const sx of[-1,1])geos.push(...wheel(dm,dm*0.36,sx*(dm*0.3+0.12),drop,zz))}
+  if(!lo){// torque link, drag/side brace and the leg door
+   geos.push(box(0.07,0.55,0.07,LINK,0,drop*0.62,-0.18,0.55));
+   geos.push(cyl(0.06,0.06,Math.hypot(drop*0.55,1.3),LINK,0,drop*0.28,-0.62,-Math.atan2(1.3,-drop*0.55)));
+   if(sideways){geos.push(cyl(0.05,0.05,Math.hypot(drop*0.5,1.1),LINK,-sgn*0.5,drop*0.25,0.1,0,sgn*Math.atan2(1.1,-drop*0.5)));
+    geos.push(box(0.04,Math.abs(drop)*0.62,dm*1.25,WHITE,sgn*(r+0.12),drop*0.36,0))}}
   return{geos,pivot:[x,top,z]}};
  for(const s of[-1,1]){const g1=mainLeg(s*G.tr/2,zMn,G.w,G.dm,true);out.gears.push({...g1,axis:'z',dir:-s})}
  if(G.c){const g2=mainLeg(0,zMn+G.c[1],G.c[0],G.dm,false);out.gears.push({...g2,axis:'x',dir:-1})}
  if(G.b)for(const s of[-1,1]){const g3=mainLeg(s*G.b[0]/2,zMn+G.b[2],G.b[1],G.dm,false);out.gears.push({...g3,axis:'x',dir:-1})}
+ /* ----- small details: antennas, pitot probes ----- */
+ if(!lo){const ant=(z,top)=>{const y=Hc+(top?R:-R)+(top?0.18:-0.18);S.push(box(0.06,0.36,0.32,0x6a7279,0,y,z,0,0,0))};
+  ant(-h+n.l+1.5,true);ant(-h+L*0.45,true);ant(-h+n.l+2.0,false);ant(-h+L*0.62,false);
+  for(const s of[-1,1]){const p=fp(-h+n.l*0.42,s*(80)*D2R,0);S.push(cyl(0.025,0.025,0.3,0xb9bfc5,p[0]+s*0.06,p[1],p[2]-0.1,Math.PI/2,0,8))}}
  /* ----- info for the scene ----- */
  const tipY=wy(b)+(wg.tip==='raked'?(P.S/2-b)*tan(wg.dih):0);
  out.info={Hc,le:-h+wg.le,rc:wg.cr,half:P.S/2,wingY:yW,dih:wg.dih*D2R,noseZ:-h,tailZ:h,engs,

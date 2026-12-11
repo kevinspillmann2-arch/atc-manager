@@ -139,13 +139,19 @@ window.View3D={create(api,host){
  // ---------- aircraft (detailed models from models3d.js) ----------
  const acMat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:55,specular:0x555555,side:THREE.DoubleSide});
  const CACHE={};
- function staticGeo(type,col,withGear,lo){const k=type+col+(withGear?'g':'')+(lo?'l':'');if(CACHE[k])return CACHE[k];const p=AC3D.build(type,col,lo);
+ // generic airline colour schemes (colours only, no logos or lettering)
+ const LIV={SWR:{eng:0xd9dde1},EDW:{fin:'root',tail2:0xffffff,eng:0xb8202c},OAW:{fin:'band',tail2:0xffffff,eng:0x7a1430},DLH:{eng:0x0b2240,belly:0xd5d9de},CLH:{eng:0x0b2240},
+  AUA:{fin:'top',tail2:0xffffff,eng:0xe30613},BAW:{fin:'band',tail2:0xc8102e,belly:0x1f3d7a,eng:0x1f3d7a},EZY:{eng:0xff6600,line:0xff6600},AFR:{fin:'band',tail2:0xd22630,eng:0xffffff},
+  KLM:{eng:0x00a1de,belly:0x00a1de,fin:'top',tail2:0x003d7a},UAE:{fin:'root',tail2:0x0b7a3e,eng:0xe9e9e9,line:0xc8102e},QTR:{eng:0x5c0632},SIA:{fin:'top',tail2:0xf1a200,line:0x1d3767,eng:0x1d3767},
+  THY:{eng:0xc70a0c,fin:'root',tail2:0xffffff},UAL:{belly:0x7a8ea3,eng:0x002244,fin:'band',tail2:0x2e5aa8},ACA:{eng:0xd22630,belly:0x1b1b1b},SAS:{eng:0xc1272d,fin:'band',tail2:0xc1272d},VLG:{eng:0xf5c400,line:0xf5c400}};
+ function livFor(a){const col=new THREE.Color(a.al.col).getHex();return{tail:col,...(LIV[a.al.c]||{})}}
+ function staticGeo(type,liv,withGear,lo,key){const k=type+key+(withGear?'g':'')+(lo?'l':'');if(CACHE[k])return CACHE[k];const p=AC3D.build(type,liv,lo);
   const list=p.static.slice();if(withGear){for(const g of p.gears)for(const x of g.geos){const c=x.clone();c.applyMatrix4(mat(g.pivot[0],g.pivot[1],g.pivot[2]));list.push(c)}
    for(const f of p.flaps.concat(p.spoils)){const c=f.geo.clone();c.applyMatrix4(mat(f.pos[0],f.pos[1],f.pos[2]));list.push(c)}}
   const g=merge(list);CACHE[k]={geo:g,parts:p};return CACHE[k]}
  const AC3=new Map();
  function makeSprite(color,size){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);return s}
- function build3(a){const col=new THREE.Color(a.al.col).getHex();const hi=staticGeo(a.type,col,!a.act,false),lo=staticGeo(a.type,col,true,true);const p=hi.parts,I=p.info;
+ function build3(a){const liv=livFor(a),col=liv.tail;const hi=staticGeo(a.type,liv,!a.act,false,a.al.c),lo=staticGeo(a.type,liv,true,true,a.al.c);const p=hi.parts,I=p.info;
   const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);
   let mesh;
   if(a.act){mesh=new THREE.Mesh(hi.geo,acMat);mesh.castShadow=true;mesh.receiveShadow=true;body.add(mesh)}
