@@ -18,7 +18,7 @@ const g=(u,p,q)=>Math.pow(Math.max(0,1-Math.pow(1-clamp(u,0,1),p)),1/q);
  win:{p pitch, rows:[[y in R, from, to (m from nose)]]}
  doors:[m from nose], ud upper deck doors
 */
-const AIRBUS_NB_NOSE={l:5.8,tip:-.24,ps:2.35,pt:1.7,pb:2.5,ck:'airbus'};
+const AIRBUS_NB_NOSE={l:6.3,tip:-.24,ps:2.2,pt:1.4,pb:2.5,ck:'airbus'};
 const SPEC={
  BCS1:{L:35.0,S:35.1,H:11.5,W:3.70,Hf:3.70,c0:1.15,nose:{l:5.6,tip:-.22,ps:1.9,pt:1.45,pb:2.4,ck:'a220'},tail:{l:9.5,ey:.42,er:.2},
   wing:{le:13.0,cr:5.6,ct:1.45,bt:17.4,sw:25,dih:5,k:.34,tei:4,y:-.62,tc:.14,tip:'raked',wh:0},
@@ -158,12 +158,12 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
   a380:{x0:.05,x1:.3,yb:-.02,yt:.14,side:[[.2,-.01,.15,0],[.12,0,.12,-.03]],g:.025,rs:.05},
   ejet:{x0:.07,x1:.48,yb:.27,yt:.52,side:[[.34,.28,.53,0],[.2,.3,.48,-.05]],g:.045,rs:.1},
   crj:{x0:.07,x1:.46,yb:.24,yt:.48,side:[[.34,.25,.49,0],[.2,.27,.45,-.05]],g:.045,rs:.1}};
- const CKF=CKP[n.ck]||CKP.airbus;
+ const CKF=CKP[n.ck]||CKP.airbus;const D=P.doors.slice();
  if(!lo){const F=CKF;
   // one continuous glass band around the nose: front part follows the windscreen (front view), side part follows the side windows (side view);
   // every row runs along the same height line, so front and side meet seamlessly at the corner post
   const zc0=(frontZ(F.x1,(F.yb+F.yt)/2)+h)/R;const doorR=(P.doors[0]-(R>2.3?0.5:0.5)-0.35)/R;// side glazing must end ahead of door 1
-  let LsRaw=F.side.reduce((a,w)=>a+w[0],0)+F.g*(F.side.length-1);const fit=Math.min(1,Math.max(0.35,(doorR-zc0)/LsRaw));
+  let LsRaw=F.side.reduce((a,w)=>a+w[0],0)+F.g*(F.side.length-1);const fit=Math.min(1.2,Math.max(0.85,(doorR-zc0)/LsRaw));
   const sides=F.side.map(w=>[w[0]*fit,w[1],w[2],w[3]]),gap=F.g*Math.max(0.6,fit),Ls=sides.reduce((a,w)=>a+w[0],0)+gap*(sides.length-1);const cf=0.42;const rs=Math.min((F.rs||0)*fit,Ls*0.4);
   const ybS=t=>lerp(sides[0][1],sides[sides.length-1][1],t),ytS=t=>{const last=sides[sides.length-1],first=sides[0];const tEnd=1-(last[0]/Ls);return t<tEnd?first[2]:lerp(first[2],last[2]+last[3],(t-tEnd)/(1-tEnd))};
   const ytF=x=>F.yt-(x/F.x1)*(F.yt-sides[0][2])*0.4-Math.pow(x/F.x1,2)*0.015;
@@ -172,6 +172,7 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
   const strip=(c0,c1,v0,v1,off,col,NC=8,NV=5,colFn)=>{for(const s of[-1,1]){const rings=[];for(let i=0;i<=NV;i++){const v=lerp(v0,v1,i/NV);const r=[];for(let j=0;j<=NC;j++)r.push(band(lerp(c0,c1,j/NC),v,s,off));rings.push(r)}
    S.push(loft(rings,false,col,false,false,colFn?(i,j)=>colFn(i/NV,j/NC):null))}};
   const cAtSide=zOff=>cf+(1-cf)*(zOff/Ls);
+  {let zr=0;for(let k=0;k<=8;k++){const p=band(1,k/8,1,0);zr=Math.max(zr,p[2]+h)}out.ckRear=zr;D[0]=Math.max(D[0],zr+0.4+0.5);}
   if(F.mask)strip(0,1.04,-0.3,1.22,0.016,0x0b1015,30,6);
   // glass: darker at the bottom, sky reflection towards the top
   const G0=new THREE.Color(0x111a22),G1=new THREE.Color(0x355063),tmp=new THREE.Color();
@@ -186,13 +187,13 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
  // cabin windows (dark) and doors
  for(const[ry,z0,z1]of P.win.rows){const y=ry*R;// angle at which the surface reaches this height on the cylinder
   const th=Math.acos(clamp(y/R,-1,1));const da=0.22/R/D2R,dz=0.36;
-  for(let z=z0;z<=z1;z+=P.win.p){if(P.doors.some(d=>Math.abs(d-z)<(R>2.3||d===P.doors[0]||d===P.doors[P.doors.length-1]?0.8:0.5))&&ry<0.4)continue;if(P.ud&&ry>=0.4&&P.ud.some(d=>Math.abs(d-z)<0.75))continue;
+  for(let z=(ry<0.4?Math.max(z0,D[0]+0.8):z0);z<=z1;z+=P.win.p){if(D.some(d=>Math.abs(d-z)<(R>2.3||d===D[0]||d===D[D.length-1]?0.8:0.5))&&ry<0.4)continue;if(P.ud&&ry>=0.4&&P.ud.some(d=>Math.abs(d-z)<0.75))continue;
    for(const s of[-1,1])S.push(patch(-h+z-0.13,-h+z+0.13,s*(th/D2R-da*0.8),s*(th/D2R+da*0.8),0.02,0x26313b,1,1))}}
  const door=(s,d,yc,w,hgt,win)=>{const th=Math.acos(clamp(yc,-1,1))/D2R,da=hgt/R/D2R/2,m=0.045/R/D2R;
   S.push(patch(-h+d-w/2,-h+d+w/2,s*(th-da),s*(th+da),0.012,0x9aa2aa,1,2));S.push(patch(-h+d-w/2+0.045,-h+d+w/2-0.045,s*(th-da+m),s*(th+da-m),0.02,WHITE,1,2));
   if(win)S.push(patch(-h+d-0.12,-h+d+0.12,s*(th-da*0.42),s*(th-da*0.16),0.028,0x26313b,1,1));
   S.push(patch(-h+d+w/2-0.22,-h+d+w/2-0.1,s*(th+da*0.02),s*(th+da*0.1),0.026,0x6d757d,1,1))};
- for(const s of[-1,1]){for(const d of P.doors){const big=d===P.doors[0]||d===P.doors[P.doors.length-1]||R>2.3;door(s,d,0.04,big?1.0:0.62,big?1.95:1.4,true)}
+ for(const s of[-1,1]){for(const d of D){const big=d===D[0]||d===D[D.length-1]||R>2.3;door(s,d,0.04,big?1.0:0.62,big?1.95:1.4,true)}
   if(s>0&&P.cg)for(const d of P.cg)door(s,d,-0.5,R>2.3?2.7:1.4,R>2.3?1.7:1.2,false);
   if(P.ud)for(const d of P.ud){const th=Math.acos(.5)/D2R,da=1.9/R/D2R/2;S.push(patch(-h+d-0.48,-h+d+0.48,s*(th-da),s*(th+da),0.012,0xaeb5bb,1,2));S.push(patch(-h+d-0.42,-h+d+0.42,s*(th-da*.94),s*(th+da*.94),0.02,WHITE,1,2))}}
  }
@@ -322,7 +323,7 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
   for(const s of[-1,1]){const p=fp(-h+n.l*0.42,s*(80)*D2R,0);S.push(cyl(0.025,0.025,0.3,0xb9bfc5,p[0]+s*0.06,p[1],p[2]-0.1,Math.PI/2,0,8))}}
  /* ----- info for the scene ----- */
  const tipY=wy(b)+(wg.tip==='raked'?(P.S/2-b)*tan(wg.dih):0);
- out.info={Hc,le:-h+wg.le,rc:wg.cr,half:P.S/2,wingY:yW,dih:wg.dih*D2R,noseZ:-h,tailZ:h,engs,
+ out.info={ckRear:out.ckRear,door1:D[0],Hc,le:-h+wg.le,rc:wg.cr,half:P.S/2,wingY:yW,dih:wg.dih*D2R,noseZ:-h,tailZ:h,engs,
   lights:{navL:[-P.S/2,tipY+0.1,LEz(b)+0.3],navR:[P.S/2,tipY+0.1,LEz(b)+0.3],bcnT:[0,Hc+R+0.15,-h+wg.le+wg.cr*0.4],bcnB:[0,Hc-R-0.15,-h+wg.le],tail:[0,Hc+tl.ey*R+0.2,h+0.1],land:[Rw+1.2,yW-0.2,LEz(Rw+1.2)+0.3]},
   gearMainZ:zMn,P};
  return out}
