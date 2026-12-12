@@ -62,6 +62,10 @@ html.v3on #zm{display:none}
 #ptt[hidden]{display:none}
 #heard{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);max-width:46%;background:#0d1512ee;color:#fff;padding:6px 14px;border-radius:99px;font:500 15px Barlow;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #heard:empty{display:none}
+#asrS{position:absolute;left:50%;bottom:152px;transform:translateX(-50%);background:#0d1512cc;color:#cfe;padding:3px 12px;border-radius:99px;font:500 12.5px Barlow;white-space:nowrap;pointer-events:none}
+#asrS:empty{display:none}
+#ptt.wb{box-shadow:0 0 0 3px #3fd18a,0 4px 18px #0006}
+#ptt.on.wb{box-shadow:0 0 0 8px #ff5b2e55}
 #tabs{display:none}
 @media(max-width:1099px){
  #view{height:62vh;min-height:380px}
@@ -83,7 +87,7 @@ html.v3on #zm{display:none}
 <div id="load">Lade Flughafen Zürich …</div>
 <div id="zm"><button id="zi" aria-label="Hineinzoomen">+</button><button id="zo" aria-label="Herauszoomen">−</button><button id="zf" aria-label="Ganzer Flughafen" style="font-size:14px">⤢</button></div>
 <button id="ptt" hidden>🎙<br>FUNK</button>
-<div id="heard"></div>
+<div id="heard"></div><div id="asrS"></div>
 </div>
 <div id="tabs"><button data-t="pStr" class="on">Streifen</button><button data-t="pSch">Flugplan</button><button data-t="pSel">Flugzeug</button><button data-t="pRad">Funk</button></div>
 
@@ -189,6 +193,7 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 <div class="st"><span><b>Pilotenstimmen</b><br><small style="color:var(--mute)">Readbacks werden vorgelesen</small></span><button id="voB">An</button></div>
 <div class="st"><span><b>Sprechtempo der Piloten</b></span><select id="rateS"><option value="0.95">Ruhig</option><option value="1.1" selected>Normal</option><option value="1.3">Schnell</option></select></div>
 <div class="st"><span><b>Spracherkennung</b><br><small style="color:var(--mute)">Sprache, in der du funkst</small></span><select id="langS"><option value="en-US">Englisch</option><option value="de-CH">Deutsch</option></select></div>
+<div class="st" id="engRow" hidden><span><b>Erkennungs-Engine</b><br><small style="color:var(--mute)">Whisper-KI läuft in deinem Browser und kennt alle aktiven Rufzeichen. Einmaliger Download, danach im Cache. <span id="engN"></span></small></span><select id="engS"><option value="base">Whisper KI – genau</option><option value="small">Whisper KI – sehr genau (starker PC)</option><option value="tiny">Whisper KI – schnell</option><option value="browser">Browser (Google)</option></select></div>
 <div class="st"><span><b>KI-Pilot (Claude)</b><br><small style="color:var(--mute)">Versteht auch freie Funksprüche, braucht aber dein Claude-Nutzungslimit (ca. 2'000 Tokens pro Anfrage). <span id="aiN"></span></small></span><button id="aiB">Aus</button></div>
 <div class="st"><span><b>Gelernte Funksprüche</b><br><small style="color:var(--mute)">Was der KI-Pilot einmal verstanden hat, erkennt das Spiel danach ohne KI.</small></span><button id="lnB">0 · Löschen</button></div>
 <div class="st"><span><b>Darstellung</b></span><select id="thS"><option value="light">Hell (realistisch)</option><option value="dark">Dunkel (Radar)</option></select></div>
@@ -238,6 +243,7 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 .dk .lbr rect{fill:none}.dk .lbr text{fill:#e7ece9;font:700 18px 'Barlow Condensed'}
 </style>
 
+<script src="asr.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -307,8 +313,8 @@ ALIAS.sort((a,b)=>b[0].length-a[0].length);
 let DATA,Nn,Ed,ADJ,EK,RW={},STANDS=[],G=null,AC=[],sel=null,speedMul=1,paused=true,simT=0,TWN=new Set();
 const PAIR_ACTIVE={'10/28':'28','16/34':'16','14/32':'14'};
 const LAND='14',DEPS=['28','16'];
-const CFG={key:store.get('atc-key','Space'),voice:store.get('atc-voice','1')==='1',rate:+store.get('atc-rate','1.1'),lang:store.get('atc-lang','en-US'),theme:store.get('atc-theme','light'),ai:store.get('atc-ai','0')==='1',lbT:store.get('atc-lbT','1')==='1',lbS:store.get('atc-lbS','1')==='1',den:+store.get('atc-den','1')};
-function saveCfg(){for(const[k,v]of Object.entries({key:CFG.key,voice:CFG.voice?'1':'0',rate:CFG.rate,lang:CFG.lang,theme:CFG.theme,lbT:CFG.lbT?'1':'0',ai:CFG.ai?'1':'0',lbS:CFG.lbS?'1':'0',den:CFG.den}))store.set('atc-'+k,v)}
+const CFG={key:store.get('atc-key','Space'),voice:store.get('atc-voice','1')==='1',rate:+store.get('atc-rate','1.1'),lang:store.get('atc-lang','en-US'),theme:store.get('atc-theme','light'),ai:store.get('atc-ai','0')==='1',lbT:store.get('atc-lbT','1')==='1',lbS:store.get('atc-lbS','1')==='1',den:+store.get('atc-den','1'),eng:store.get('atc-eng','base')};
+function saveCfg(){for(const[k,v]of Object.entries({key:CFG.key,voice:CFG.voice?'1':'0',rate:CFG.rate,lang:CFG.lang,theme:CFG.theme,lbT:CFG.lbT?'1':'0',ai:CFG.ai?'1':'0',lbS:CFG.lbS?'1':'0',den:CFG.den,eng:CFG.eng}))store.set('atc-'+k,v)}
 function applyTheme(){document.documentElement.classList.toggle('dk',CFG.theme==='dark');document.documentElement.classList.toggle('lt',CFG.theme!=='dark');$('thm').textContent=CFG.theme==='dark'?'☀ Hell':'🌙 Dunkel';$('thS').value=CFG.theme;view.style.background='';const b3=$('b3d');if(b3){b3.disabled=CFG.theme==='dark';b3.title=CFG.theme==='dark'?'3D gibt es nur im Tagmodus':'3D-Ansicht'}if(CFG.theme==='dark'&&V3)exit3D()}
 applyTheme();
 
@@ -830,10 +836,16 @@ function fuzz(w){if(FIX[w])return FIX[w];if(w.length<4||STOPW.has(w)||VSET.has(w
 function numFix(t){t=t.replace(/\btwenty[ -]?(one|two|three|four|five|six|seven|eight|nine)\b/g,(m,d)=>'2'+({one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9})[d]).replace(/\bthirty[ -]?(two|four)\b/g,(m,d)=>d==='two'?'32':'34').replace(/\bten\b/g,'10');
  for(let k=0;k<2;k++)t=t.replace(/(\d|one|two|three|four|five|six|seven|eight|nine|niner|tree|fife|zero) (to|too|for|won|fore|ate) (?=\d|one|two|three|four|five|six|seven|eight|nine|niner|tree|fife|zero)/g,(m,a,w)=>a+' '+({to:'two',too:'two',for:'four',fore:'four',won:'one',ate:'eight'})[w]+' ');return t}
 function norm(text){let t=' '+numFix(text.toLowerCase()).replace(/line app|line op|lie nap/g,'line up').replace(/take of /g,'takeoff ').replace(/push pack|push bag|bush back/g,'pushback').replace(/run way/g,'runway').replace(/clear to/g,'cleared to').replace(/clear for/g,'cleared for').replace(/stand-?by/g,'stand by').replace(/flight ?level/g,'flight level').replace(/[a-zäöü]+/g,w=>fuzz(w)).replace(/x-ray/g,'xray').replace(/take-off/g,'takeoff').replace(/line-up/g,'lineup').replace(/push-back/g,'pushback').replace(/start-up/g,'startup').replace(/([a-z])(\d)/g,'$1 $2').replace(/[^a-z0-9äöüß\s]/g,' ').replace(/\s+/g,' ')+' ';
- const w=t.trim().split(' ').map(x=>x in NUMW?String(NUMW[x]):x);const out=[];
+ const w=t.trim().replace(/\b(\d+)(?:er|th|st|nd|rd|s)\b/g,'$1').split(' ').map(x=>x in NUMW?String(NUMW[x]):x);const out=[];
  for(const x of w){if(/^\d$/.test(x)&&/^\d+$/.test(out.at(-1)||'x')&&(out.at(-1).length<4))out[out.length-1]+=x;else out.push(x)}
  return' '+out.join(' ')+' '}
 function findCS(T,startAt=0){for(const[s,a]of ALIAS){const i=T.indexOf(' '+s+' ',startAt);if(i>=0){const after=T.slice(i+s.length+2).trim().split(' ');const n=/^\d+$/.test(after[0])?+after[0]:null;return{al:a,num:n,i,len:s.length+2+(n!==null?after[0].length+1:0)}}}return null}
+function fuzzyCS(T,startAt=0){const w=T.trim().split(' ');const st=[];let pos=1;for(const x of w){st.push(pos);pos+=x.length+1}
+ const act=AC.filter(a=>a.act);let best=null,bs=0.4;
+ for(let i=0;i<w.length;i++){if(st[i]<startAt)continue;for(let k=1;k<=2&&i+k<w.length;k++){const n=w[i+k];if(!/^\d{1,4}$/.test(n))continue;const ph=w.slice(i,i+k).join(' ');if(/\d/.test(ph)||ph.length<3||STOPW.has(ph)||VSET.has(ph))continue;
+  for(const a of act){const sp=a.al.sp.toLowerCase();const L=Math.max(ph.length,sp.length);let d=(Math.abs(ph.length-sp.length)>2?Math.abs(ph.length-sp.length)+2:lev(ph,sp))/L;
+   if(String(a.num)===n)d-=0.12;else if(lev(String(a.num),n)>1)continue;if(d<bs){bs=d;best={al:a.al,num:+n,i:st[i]-1,len:ph.length+2+n.length+1}}}}}
+ return best}
 function acFor(al,num){let c=AC.filter(a=>a.act&&a.al===al&&(num===null||a.num===num));if(!c.length&&num!==null)c=AC.filter(a=>a.act&&a.al===al&&lev(String(a.num),String(num))<=1);if(!c.length&&num!==null){const all=AC.filter(a=>a.act&&a.num===num);if(all.length===1)return all[0]}return c.length===1?c[0]:c.find(a=>a===sel)||null}
 function taxiNames(words){const via=[];for(let i=0;i<words.length;i++){let x=words[i];
   if(/^(runway|piste|hold|holding|rollhalt|to|zum|zur|cleared|and|und|then|dann|stand|gate|bis|cross|kreuzen|short|point)$/.test(x))break;
@@ -842,7 +854,7 @@ function taxiNames(words){const via=[];for(let i=0;i<words.length;i++){let x=wor
   if(NATO[x])x=NATO[x];else if(/^[a-z]$/.test(x))x=x.toUpperCase();else if(/^\d{1,2}$/.test(x)&&via.length){const c=via.at(-1)+x;if(TWN.has(c)){via[via.length-1]=c;continue}continue}else if(TWN.has(x.toUpperCase()))x=x.toUpperCase();else continue;
   via.push(x)}return via}
 function parse(text){
- const T=norm(text);const c=findCS(T);let acft=null;
+ const T=norm(text);let c=findCS(T);if(c&&!acFor(c.al,c.num)){const f=fuzzyCS(T);if(f)c=f}if(!c)c=fuzzyCS(T);let acft=null;
  if(c){acft=acFor(c.al,c.num)}else{const m=T.match(/ (\d{2,4}) /);if(m){const n=+m[1];const cand=AC.filter(a=>a.act&&a.num===n);if(cand.length===1)acft=cand[0]}if(!acft)acft=sel}
  const rest=c?T.slice(0,c.i)+' '+T.slice(c.i+c.len):T;const R=' '+rest.trim()+' ';
  const has=re=>re.test(R);
@@ -861,7 +873,7 @@ function parse(text){
  if(stM){let s=stM[1].replace(/\s/g,'');const w=s.match(/^([a-z]+?)(\d+)$/);if(w){const L=NATO[w[1]]||w[1].toUpperCase();s=L+w[2].padStart(2,'0')}arg.stand=s}
  const tM=R.match(/tail (north|east|south|west)/);const fM=R.match(/(?:facing|face|faces|faced|phase|phasing|fasing|facin|nose) (north|east|south|west)|richtung (nord|ost|süd|west)/)||(/push|zurück/.test(R)&&!tM?R.match(/ (north|east|south|west) /):null);if(tM&&!fM){arg.face=({north:180,east:270,south:0,west:90})[tM[1]];arg.faceTxt='tail '+tM[1]}if(fM){const k=fM[1]||fM[2];arg.face={north:0,nord:0,east:90,ost:90,south:180,süd:180,west:270}[k];arg.faceTxt=fM[1]||({nord:'north',ost:'east',süd:'south',west:'west'})[fM[2]]}
  let cmdk=null;
- const hdM=R.match(/(?:turn (left|right) )?heading (\d{3})|(?:kurs|steuerkurs) (\d{3})/),clM=(m=>m?[m[0],(/flight level|fl /.test(m[0])&&+m[1]<1000?String(+m[1]*100):m[1])]:null)(R.match(/(?:climb|steigen(?: sie)?(?: auf)?)(?: and maintain)?(?: to)?(?: altitude| flight level| fl| höhe)? (\d{2,5})/));
+ const hdM=R.match(/(?:turn (left|right) )?heading (\d{3})|(?:kurs|steuerkurs) (\d{3})/),clM=(m=>m?[m[0],(/flight level|fl /.test(m[0])&&+m[1]<1000?String(+m[1]*100):m[1])]:null)(R.match(/(?:climb|steigen(?: sie)?(?: auf)?)(?: and maintain)?(?: to)?(?: altitude| flight level| fl| höhe)? (\d{2,5})/)||R.match(/ (\d{4,5}) (?:feet|ft|fuss|fuß)/));
  if(has(/go around|goaround|durchstart/))cmdk='ga';
  else if(has(/say again|wiederholen|nochmals/))cmdk='sayagain';
  else if(has(/cleared (?:for )?(?:the )?(?:ils|i l s|approach)|ils (?:approach )?(?:runway )?14|freigabe (?:für den )?ils|ils anflug/)&&!has(/land/))cmdk='ils';
@@ -883,7 +895,9 @@ function parse(text){
  else if(has(/vacate|verlassen sie|turn (left|right)|abrollen|exit/)){cmdk='vacate';const ex={};const n=taxiNames((R.match(/(?:via|at|über|exit) (.+)$/)||[,''])[1].trim().split(' '));if(n[0])ex.name=n[0];const sd=R.match(/(left|right|links|rechts)/);if(sd)ex.side={links:'left',rechts:'right'}[sd[1]]||sd[1];if(has(/second|zweite/))ex.nth=1;arg.exit=ex}
  else if(has(/reduce (?:to )?final approach speed|minimum approach speed|final approach speed/)){cmdk='speed';arg.final=true}
  else if(has(/(?:maintain|reduce|increase|speed|geschwindigkeit) (?:speed )?(?:to )?(\d{3})/)){cmdk='speed';const m=R.match(/(\d{3})(?: knots| kt| knoten)?/);arg.kt=+m[1];const u=R.match(/until (\d+) (?:miles|mile|nm|meilen)/);if(u)arg.until=+u[1]}
- else if(has(/contact departure|departure 12|frequency change approved|frequenzwechsel|abflugkontrolle|good ?bye|tschüss/))cmdk='dep';
+ else if(has(/contact (?:\w+ ){0,2}121 /))cmdk='gnd';
+  else if(has(/contact (?:\w+ ){0,2}1(?:1[89]|2[02-9]|3\d) /)&&!has(/ground|tower/))cmdk='dep';
+  else if(has(/contact departure|departure 12|frequency change approved|frequenzwechsel|abflugkontrolle|good ?bye|tschüss/))cmdk='dep';
  else if(has(/contact ground|ground 121|rollkontrolle/))cmdk='gnd';
  else if(has(/expedite|beeilen|zügig/)){cmdk='exp';if(has(/cross|kreuzen/)){cmdk='cross';arg.exp=1}}
  else if(has(/taxi slower|reduce taxi speed|langsamer/))cmdk='slow';
@@ -1055,11 +1069,11 @@ $('helpT').innerHTML=HELP.map(([t,rows])=>`<h3>${esc(t)}</h3><table>${rows.map((
 
 // ================= settings =================
 const keyName=k=>k==='Space'?'Leertaste':k.replace(/^Key/,'').replace(/^Digit/,'');
-function syncSet(){$('keyB').textContent=keyName(CFG.key);$('kbS').textContent=keyName(CFG.key);$('voB').textContent=CFG.voice?'An':'Aus';$('voB').classList.toggle('on',CFG.voice);$('rateS').value=String(CFG.rate);$('langS').value=CFG.lang;$('lbB').textContent=CFG.lbT?'An':'Aus';$('lbB').classList.toggle('on',CFG.lbT);$('lbS').textContent=CFG.lbS?'An':'Aus';$('lbS').classList.toggle('on',CFG.lbS);$('denS').value=String(CFG.den);$('aiB').textContent=CFG.ai?'An':'Aus';$('lnB').textContent=Object.keys(LEARN).length+' · Löschen';$('aiB').classList.toggle('on',CFG.ai);$('aiN').textContent=aiCount?`Bisher ${aiCount} Anfragen in dieser Sitzung.`:'';$('pttH').textContent=`PTT: ${keyName(CFG.key)} halten · ${CFG.lang==='en-US'?'Englisch':'Deutsch'}`}
+function syncSet(){if(window.WASR){$('engRow').hidden=false;$('engS').value=CFG.eng;wStat()}$('keyB').textContent=keyName(CFG.key);$('kbS').textContent=keyName(CFG.key);$('voB').textContent=CFG.voice?'An':'Aus';$('voB').classList.toggle('on',CFG.voice);$('rateS').value=String(CFG.rate);$('langS').value=CFG.lang;$('lbB').textContent=CFG.lbT?'An':'Aus';$('lbB').classList.toggle('on',CFG.lbT);$('lbS').textContent=CFG.lbS?'An':'Aus';$('lbS').classList.toggle('on',CFG.lbS);$('denS').value=String(CFG.den);$('aiB').textContent=CFG.ai?'An':'Aus';$('lnB').textContent=Object.keys(LEARN).length+' · Löschen';$('aiB').classList.toggle('on',CFG.ai);$('aiN').textContent=aiCount?`Bisher ${aiCount} Anfragen in dieser Sitzung.`:'';$('pttH').textContent=`PTT: ${keyName(CFG.key)} halten · ${CFG.lang==='en-US'?'Englisch':'Deutsch'}`}
 let capKey=false;$('keyB').onclick=()=>{capKey=true;$('keyB').textContent='Taste drücken …'};
 addEventListener('keydown',e=>{if(capKey){e.preventDefault();if(e.code!=='Escape')CFG.key=e.code;capKey=false;saveCfg();syncSet()}},true);
 $('voB').onclick=()=>{CFG.voice=!CFG.voice;if(!CFG.voice){sayQ.length=0;try{tts&&tts.stop()}catch(e){}}saveCfg();syncSet()};
-$('rateS').onchange=()=>{CFG.rate=+$('rateS').value;saveCfg()};$('langS').onchange=()=>{CFG.lang=$('langS').value;saveCfg();syncSet()};
+$('rateS').onchange=()=>{CFG.rate=+$('rateS').value;saveCfg()};$('langS').onchange=()=>{CFG.lang=$('langS').value;saveCfg();syncSet();wBoot()};$('engS').onchange=()=>{CFG.eng=$('engS').value;saveCfg();syncSet();wBoot()};
 $('thS').onchange=()=>{CFG.theme=$('thS').value;saveCfg();applyTheme()};$('thm').onclick=()=>{CFG.theme=CFG.theme==='dark'?'light':'dark';saveCfg();applyTheme()};
 $('lbB').onclick=()=>{CFG.lbT=!CFG.lbT;saveCfg();syncSet();layoutLabels()};$('lbS').onclick=()=>{CFG.lbS=!CFG.lbS;saveCfg();syncSet();layoutLabels()};
 $('denS').onchange=()=>{CFG.den=+$('denS').value;saveCfg()};
@@ -1071,16 +1085,41 @@ document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{if(e
 syncSet();
 
 // ================= push to talk =================
-let heard='',finals='',SRn=window.SpeechRecognition||window.webkitSpeechRecognition,nat=null;
+let heard='',finals='',SRn=window.SpeechRecognition||window.webkitSpeechRecognition,nat=null,wOn=false;
+// ---- Whisper engine (GitHub/desktop version) ----
+function useW(){return!!(window.WASR&&WASR.status==='ready'&&CFG.eng!=='browser'&&/^en/.test(CFG.lang))}
+var wHideT=0;
+function wStat(){const W=window.WASR;if(!W)return;const n=$('engN'),s=$('asrS');let t='';
+ if(CFG.eng==='browser'||!/^en/.test(CFG.lang))t=CFG.eng==='browser'?'':'(Whisper nur für Englisch – Deutsch nutzt die Browser-Erkennung)';
+ else if(W.status==='loading')t=`Lade KI-Modell … ${W.progress>=0?Math.round(W.progress*100)+'%':Math.round(W.mb||0)+' MB'}`;
+ else if(W.status==='ready')t=`Bereit (${W.device==='webgpu'?'Grafikkarte':'Prozessor'})${W.lastMs?' · letzte Erkennung '+(W.lastMs/1000).toFixed(1)+' s':''}`;
+ else if(W.status==='error')t='Laden fehlgeschlagen – Browser-Erkennung aktiv ('+W.err.slice(0,80)+')';
+ if(n)n.textContent=t?'Status: '+t:'';
+ $('ptt').classList.toggle('wb',useW());
+ if(s){clearTimeout(wHideT);if(W.status==='loading'&&CFG.eng!=='browser')s.textContent='🧠 Spracherkennung lädt … '+(W.progress>=0?Math.round(W.progress*100)+'%':Math.round(W.mb||0)+' MB');
+  else if(W.status==='ready'&&s.textContent){s.textContent='🧠 KI-Spracherkennung bereit';wHideT=setTimeout(()=>s.textContent='',2500)}
+  else if(W.status==='error'){s.textContent='⚠ KI-Spracherkennung nicht verfügbar – nutze Browser';wHideT=setTimeout(()=>s.textContent='',5000)}}}
+function wBoot(){const W=window.WASR;if(!W)return;W.onStatus=wStat;if(CFG.eng==='browser'||!/^en/.test(CFG.lang)){wStat();return}
+ if(W.status==='ready'&&W.model===CFG.eng){wStat();return}W.load(CFG.eng).catch(()=>{})}
+// words Whisper is told to expect: active callsigns first, then tower phraseology and taxiway names
+function wPrompt(){const act=AC.filter(a=>a.act);const sc=a=>(a===sel?100:0)+(a.req?40:0)+(a.st==='final'||a.st==='holdRwy'?20:0)+(a.kind==='dep'?5:0);
+ const NM={Airfrans:'Air France',Hansaline:'Hansa Line'};const cs=act.sort((x,y)=>sc(y)-sc(x)).slice(0,32).reverse().map(a=>(NM[a.al.sp]||a.al.sp)+' '+a.num);
+ const tw=[...new Set(Ed.filter(e=>!e.rw&&e.n).map(e=>e.n))].filter(n=>/^[A-Z]{1,2}\d?$/.test(n)).slice(0,30).map(n=>twSp(n));
+ // callsigns go last: they matter most and the prompt is cut from the front if too long
+ return 'Zurich Tower. Pushback approved, facing north. Taxi to holding point runway 28 via '+tw.slice(0,12).join(', ')+'. Hold short runway 28. Line up and wait runway 16. Cleared for takeoff. Cleared to land runway 14. Go around. Vacate via '+tw.slice(12,20).join(', ')+'. Give way to the A320. Contact departure 125.95. Squawk 4521. Standby. '+cs.join(', ')+'.'}
+// tidy up how Whisper writes numbers ("1.3.2.9" -> 1329, "5,000" -> 5000)
+function wFix(t){return(t||'').replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/\b\d(?:[.\-]\d\b)+/g,m=>m.replace(/[.\-]/g,'')).replace(/\bA ?(3[1-8]\d|2[12]\d)\b/gi,'A$1').replace(/\s+/g,' ').trim()}
 function pttDown(e){e&&e.preventDefault&&e.preventDefault();if(ptActive)return;ptActive=true;finals='';heard='';$('ptt').classList.add('on');$('heard').textContent='🎙 …';
  if(tts)try{tts.stop()}catch(_){}
+ wOn=!dict&&useW();if(wOn)WASR.start().catch(err=>{wOn=false;$('heard').textContent='Kein Mikrofonzugriff – bitte im Browser erlauben'});
+ else if(!dict&&!SRn){ptActive=false;$('ptt').classList.remove('on');$('heard').textContent=window.WASR&&WASR.status==='loading'?'Spracherkennung lädt noch …':'Spracherkennung nicht verfügbar – bitte tippen';setTimeout(()=>$('heard').textContent='',2500);return}
  if(!tts&&SS)try{SS.cancel()}catch(_){}
  if(dict){dict.start().catch(err=>{ptActive=false;$('ptt').classList.remove('on');const r=String(err&&(err.code||err.message||err));$('heard').textContent=/not_granted/.test(r)?'Kein Mikrofonzugriff – bitte tippen':'Mikro nicht gestartet';setTimeout(()=>$('heard').textContent='',2500)});return}
- if(SRn){try{clearTimeout(stopT);if(nat)try{nat.abort()}catch(_){}nat=new SRn();nat.lang=CFG.lang;nat.interimResults=true;nat.continuous=true;nat.maxAlternatives=5;srAlts=[];
-  nat.onerror=ev=>{if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){$('heard').textContent='Kein Mikrofonzugriff – bitte im Browser erlauben'}else if(ev.error!=='no-speech'&&ev.error!=='aborted'){$('heard').textContent='Spracherkennung: '+ev.error}};
+ if(SRn){try{clearTimeout(stopT);if(nat)try{nat.abort()}catch(_){}nat=new SRn();nat._w=wOn;nat.lang=CFG.lang;nat.interimResults=true;nat.continuous=true;nat.maxAlternatives=5;srAlts=[];
+  nat.onerror=ev=>{if(nat&&nat._w)return;if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){$('heard').textContent='Kein Mikrofonzugriff – bitte im Browser erlauben'}else if(ev.error!=='no-speech'&&ev.error!=='aborted'){$('heard').textContent='Spracherkennung: '+ev.error}};
   nat.onaudiostart=()=>{if(ptActive)$('heard').textContent='🎙 Sprich jetzt …'};
   nat.onresult=ev=>{let f='',p='';srAlts=[];for(let i=0;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal){f+=r[0].transcript+' ';const al=[];for(let k=0;k<r.length;k++)al.push(r[k].transcript);srAlts.push(al)}else p+=r[0].transcript}finals=f;heard=f+p;$('heard').textContent='🎙 '+heard;previewTx(heard)};
-  nat.onend=()=>{if(!ptActive){const t=bestAlt((finals||heard).trim());$('heard').textContent=t?'📡 '+t:'';exec(t);setTimeout(()=>$('heard').textContent='',2000)}};nat.start()}catch(_){}}}
+  nat.onend=function(){if(this._w)return;if(!ptActive){const t=bestAlt((finals||heard).trim());$('heard').textContent=t?'📡 '+t:'';exec(t);setTimeout(()=>$('heard').textContent='',2000)}};nat.start()}catch(_){}}}
 // pick the recognition alternative that makes the most sense for the game
 let srAlts=[],stopT=0;
 function srScore(t){if(!t)return-1;const p=parse(t);return(p.heardCS?4:0)+(p.acft?2:0)+(p.c?4:0)+(p.arg.via&&p.arg.via.length?1:0)+(p.arg.rwy?1:0)}
@@ -1089,14 +1128,20 @@ function bestAlt(t){if(!srAlts.length)return t;let cands=[srAlts.map(a=>a[0]).jo
 function srPhrases(){const out=new Set(['cleared to land','cleared for takeoff','line up and wait','taxi to holding point','pushback approved','hold short','cross runway','contact departure','go around','continue approach','hold position','continue taxi','runway one four','runway two eight','runway one six','facing east','facing west','facing north','facing south','via']);
  for(const a of AC)if(a.act)out.add(a.al.sp+' '+a.num);for(const w of Object.values(NATOW))out.add(w);return[...out].slice(0,200)}
 async function pttUp(){if(!ptActive)return;ptActive=false;$('ptt').classList.remove('on');
- await new Promise(r=>setTimeout(r,550));// keep listening a moment so the last word is not cut off
+ await new Promise(r=>setTimeout(r,wOn?320:550));// keep listening a moment so the last word is not cut off
  if(ptActive)return;
+ if(wOn){wOn=false;if(nat)try{nat.stop()}catch(_){}$('heard').textContent='⏳ '+(heard.trim()||'erkenne …');
+  let wt='';try{wt=wFix(await WASR.stop(wPrompt()))}catch(_){wt=''}
+  const nt=(finals||heard).trim()?bestAlt((finals||heard).trim()):'';
+  // Whisper is preferred; the browser result only wins if it clearly makes more sense to the game
+  let t=wt;if(!t||(nt&&srScore(nt)>srScore(wt)+2))t=nt||wt;
+  $('heard').textContent=t?'📡 '+t:'🎙 Nichts verstanden';exec(t);wStat();setTimeout(()=>$('heard').textContent='',2400);pump();return}
  if(dict){try{await dict.stop()}catch(_){}const t=(finals.trim()||heard.trim());$('heard').textContent=t?'📡 '+t:'';exec(t);setTimeout(()=>$('heard').textContent='',2200);pump();return}
  if(nat)try{nat.stop()}catch(_){}pump()}
 $('ptt').addEventListener('pointerdown',pttDown);$('ptt').addEventListener('pointerup',pttUp);$('ptt').addEventListener('pointerleave',pttUp);$('ptt').addEventListener('pointercancel',pttUp);
 document.addEventListener('keydown',e=>{if(capKey)return;if(e.code===CFG.key&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&!$('ptt').hidden)pttDown(e)});
 document.addEventListener('keyup',e=>{if(e.code===CFG.key&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();pttUp()}});
-if(SRn)$('ptt').hidden=false;
+if(SRn||window.WASR)$('ptt').hidden=false;wBoot();
 window.claude?.use?.('dictation').then(d=>{if(!d)return;dict=d;$('ptt').hidden=false;d.onPartial(({text})=>{heard=finals+' '+text;$('heard').textContent='🎙 '+heard;previewTx(heard)});d.onFinal(({text})=>{finals+=text+' ';heard=finals;$('heard').textContent='🎙 '+finals})}).catch(()=>{});
 window.claude?.use?.('tts').then(t=>{if(t)tts=t}).catch(()=>{});
 window.claude?.use?.('sample').then(x=>{if(x)AI=x}).catch(()=>{});
