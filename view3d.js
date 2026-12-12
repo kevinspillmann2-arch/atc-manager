@@ -20,8 +20,8 @@ window.View3D={create(api,host){
  if(THREE.ColorManagement)THREE.ColorManagement.legacyMode=false;
  const W=()=>host.clientWidth,H=()=>host.clientHeight;
  const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance'});
- renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(W(),H());renderer.outputEncoding=THREE.sRGBEncoding;
- renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+ const PR_MAX=Math.min(devicePixelRatio||1,1.5);let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(W(),H());renderer.outputEncoding=THREE.sRGBEncoding;
+ renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
  const cv=renderer.domElement;cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';host.appendChild(cv);
  const scene=new THREE.Scene();
@@ -37,13 +37,17 @@ window.View3D={create(api,host){
  // sky dome gradient
  {const g=new THREE.SphereGeometry(80000,32,16);const c=[];const p=g.attributes.position;const top=new THREE.Color(0x6f9fd6),hor=new THREE.Color(0xd3e1ec);for(let i=0;i<p.count;i++){const y=p.getY(i)/80000;const t=clamp(y*2.2,0,1);const col=hor.clone().lerp(top,t);c.push(col.r,col.g,col.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));m.renderOrder=-1;scene.add(m)}
- const ready={ground:false};
+ const ready={ground:false};let towerG=null;
  const glow=glowTex();
  const status=t=>api.status&&api.status(t);
 
  // ---------- ground ----------
  const [MX,MY,MW,MH]=api.mapBox;
- const outer=new THREE.Mesh(new THREE.PlaneGeometry(160000,160000).rotateX(-Math.PI/2),new THREE.MeshLambertMaterial({color:0x8a9a60}));outer.position.y=-0.3;outer.receiveShadow=true;scene.add(outer);
+ const holed=(x0,z0,w,h,hole,uvBox)=>{const sh=new THREE.Shape();sh.moveTo(x0,-z0);sh.lineTo(x0+w,-z0);sh.lineTo(x0+w,-(z0+h));sh.lineTo(x0,-(z0+h));sh.lineTo(x0,-z0);
+  if(hole){const[hx,hz,hw,hh]=hole;const p=new THREE.Path();p.moveTo(hx,-hz);p.lineTo(hx,-(hz+hh));p.lineTo(hx+hw,-(hz+hh));p.lineTo(hx+hw,-hz);p.lineTo(hx,-hz);sh.holes.push(p)}
+  const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);if(uvBox){const[ux,uz,uw,uh]=uvBox,P=g.attributes.position,U=g.attributes.uv;for(let i=0;i<P.count;i++)U.setXY(i,(P.getX(i)-ux)/uw,1-(P.getZ(i)-uz)/uh);U.needsUpdate=true}return g};
+ const CX=-500,CY=-1150,CW=2500,CH=2700;
+ const outer=new THREE.Mesh(holed(-80000,-80000,160000,160000,[MX+1,MY+1,MW-2,MH-2]),new THREE.MeshLambertMaterial({color:0x8a9a60}));outer.position.y=-0.3;outer.receiveShadow=true;scene.add(outer);
  // distant hills
  {const segs=96,g=new THREE.BufferGeometry(),pos=[],col=[];const rnd=(i)=>{const x=Math.sin(i*12.9898)*43758.5453;return x-Math.floor(x)};
   for(let i=0;i<segs;i++){const a0=i/segs*Math.PI*2,a1=(i+1)/segs*Math.PI*2;const r0=13000+rnd(i)*5000,r1=13000+rnd(i+1)*5000;const h0=150+rnd(i*3)*420,h1=150+rnd((i+1)*3)*420;
@@ -90,13 +94,12 @@ window.View3D={create(api,host){
    x.setTransform(W/vw,0,0,H/vh,-vx*W/vw,-vy*H/vh);rubber(x);
    const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=renderer.capabilities.getMaxAnisotropy();tex.generateMipmaps=true;tex.minFilter=THREE.LinearMipmapLinearFilter;return tex};
   const t1=await raster(MX,MY,MW,MH,big?6144:4096);
-  const g=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH).rotateX(-Math.PI/2),withDetail(new THREE.MeshLambertMaterial({map:t1})));g.position.set(MX+MW/2,0,MY+MH/2);g.receiveShadow=true;scene.add(g);
+  const g=new THREE.Mesh(holed(MX,MY,MW,MH,[CX+1,CY+1,CW-2,CH-2],[MX,MY,MW,MH]),withDetail(new THREE.MeshLambertMaterial({map:t1})));g.receiveShadow=true;scene.add(g);
   ready.ground=true;status('');
   // sharp core (terminals, aprons, central runways): about 0.3 m per pixel on capable devices
-  const CX=-500,CY=-1150,CW=2500,CH=2700;
   const t2=await raster(CX,CY,CW,CH,big?8192:4096);
   const m2=withDetail(new THREE.MeshLambertMaterial({map:t2,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-  const g2=new THREE.Mesh(new THREE.PlaneGeometry(CW,CH).rotateX(-Math.PI/2),m2);g2.position.set(CX+CW/2,0.02,CY+CH/2);g2.receiveShadow=true;scene.add(g2)
+  const g2=new THREE.Mesh(new THREE.PlaneGeometry(CW,CH).rotateX(-Math.PI/2),m2);g2.position.set(CX+CW/2,0.0,CY+CH/2);g2.receiveShadow=true;scene.add(g2)
   }catch(e){console.error(e);status('Karte konnte nicht gerendert werden')}})();
 
  // ---------- buildings, tower, windsocks, PAPI ----------
@@ -175,7 +178,7 @@ window.View3D={create(api,host){
   const cab=new THREE.Mesh(new THREE.CylinderGeometry(7.6,6.6,5,12),glass);cab.position.y=th-2.5;
   const roof=new THREE.Mesh(new THREE.CylinderGeometry(6,8.2,1.2,12),conc);roof.position.y=th+0.6;
   const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,9,6),new THREE.MeshLambertMaterial({color:0xc03030}));mast.position.set(2,th+5,0);
-  for(const m of[shaft,base,floor,cab,roof,mast]){m.castShadow=true;m.receiveShadow=true;tw.add(m)}scene.add(tw);api.tower=[tx,ty,th];
+  for(const m of[shaft,base,floor,cab,roof,mast]){m.castShadow=true;m.receiveShadow=true;tw.add(m)}scene.add(tw);towerG=tw;api.tower=[tx,ty,th];
   // windsocks (wind 140° → sock points to 320°)
   for(const[sx,sy]of W3.socks){const g=new THREE.Group();g.position.set(sx,0,sy);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,6,6),new THREE.MeshLambertMaterial({color:0xdedede}));pole.position.y=3;g.add(pole);
    const sock=new THREE.Group();sock.position.y=5.8;const cg=new THREE.CylinderGeometry(0.45,0.2,3.6,12,5,true);cg.rotateZ(-Math.PI/2);cg.translate(1.8,0,0);
@@ -258,8 +261,8 @@ window.View3D={create(api,host){
  function build3(a){const liv=livFor(a),col=liv.tail;const hi=staticGeo(a.type,liv,!a.act,false,a.al.c),lo=staticGeo(a.type,liv,true,true,a.al.c);const p=hi.parts,I=p.info;
   const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);
   let mesh;
-  if(a.act){mesh=new THREE.Mesh(hi.geo,acMat);mesh.castShadow=true;mesh.receiveShadow=true;body.add(mesh)}
-  else{mesh=new THREE.LOD();const mh=new THREE.Mesh(hi.geo,acMat),ml=new THREE.Mesh(lo.geo,acMat);mh.castShadow=mh.receiveShadow=true;ml.castShadow=true;mesh.addLevel(mh,0);mesh.addLevel(ml,170+a.T.L*3);body.add(mesh)}
+  if(a.act){mesh=new THREE.Mesh(hi.geo,acMat);mesh.castShadow=true;mesh.receiveShadow=true;body.add(mesh);const ml=new THREE.Mesh(staticGeo(a.type,liv,false,true,a.al.c).geo,acMat);ml.castShadow=true;ml.visible=false;body.add(ml);mesh.userData.lo=ml}
+  else{mesh=new THREE.LOD();const mh=new THREE.Mesh(hi.geo,acMat),ml=new THREE.Mesh(lo.geo,acMat);mh.castShadow=mh.receiveShadow=true;ml.castShadow=true;mesh.addLevel(mh,0);mesh.addLevel(ml,110+a.T.L*2.2);body.add(mesh)}
   const o={a,root,pitch,body,mesh,detailed:false,I,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
   if(a.act)addDetail(o,p,col);
   scene.add(root);AC3.set(a,o);return o}
@@ -276,14 +279,54 @@ window.View3D={create(api,host){
  const tugMat=new THREE.MeshLambertMaterial({color:0xf2c20f}),tugDark=new THREE.MeshLambertMaterial({color:0x2a3138});
  function makeTug(){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.3,5.6),tugMat);b.position.y=0.9;const c=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.9,1.4),tugDark);c.position.set(0.5,1.9,1.4);const bar=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.15,4),tugDark);bar.position.set(0,0.6,-4.6);for(const m of[b,c,bar]){m.castShadow=true;g.add(m)}scene.add(g);return g}
  const gseMat=new THREE.MeshLambertMaterial({vertexColors:true});
- function buildGSE3(o){const a=o.a,I=o.I,T=a.T,fw=T.fw,G=api.GEO[a.type]||api.GEO.A320,L=[];const box=(x,y,z,w,h,l,c,ry=0,rx=0)=>L.push(colored(new THREE.BoxGeometry(w,h,l),c,mat(x,y,z,rx,ry,0)));
-  const r1=a.M.doors.R1[1],cf=a.M.doors.cargoF[1],ca=a.M.doors.cargoA[1];
-  if(!G.rear){box(fw+4.4,1.3,r1,7,1.3,2.6,0x2d5aa0,0);box(fw+3.6,I.Hc+0.2,r1,5.6,2.6,2.6,0xf1f2f2,0)}
-  box(fw+3.2,1.4,cf,1.6,0.4,7.2,0x3d4247,62*D2R,0.32);box(fw+3.2,(T.wide?ca:ca),ca,1.6,0.4,7,0x3d4247,62*D2R,0.32);
-  for(let k=0;k<4;k++)box(fw+9.5,0.9,cf+1+k*3.4,1.8,k?1.6:1.4,2.8,k?0x8f979e:0xf2c20f);
-  const ex=(G.eng[0]||[5])[0];box(ex+4.6,1.5,I.le+I.rc*0.55,2.5,2.4,T.wide?11:8.5,0xf1f2f2);box(ex+4.6,1.2,I.le+I.rc*0.55-(T.wide?6.6:5.4),2.4,1.8,2.2,0xc8312a);
-  box(fw*0.4+2.2,0.8,-T.L/2+4.5,1.4,1.2,2.3,0xf2c20f);
-  const g=new THREE.Mesh(merge(L),gseMat);g.castShadow=true;o.body.add(g);o.gse=g}
+ // ---------- ground support equipment (positions from the aircraft's real door / wing geometry) ----------
+ const GSEC={};
+ function gseParts(type,remote){const k=type+(remote?'r':'g');if(GSEC[k])return GSEC[k];
+  const P=AC3D.SPEC[type]||AC3D.SPEC.A320,L=P.L,h=L/2,R=P.Hf/2,Hc=P.c0+R,rx=P.W/2,wide=R>2.3;const info=AC3D.build(type,0xffffff,true).info;
+  const S=[],TR=[],LIFT=[];const box=(arr,w,hh,d,col,x,y,z,ry=0,rx_=0,rz=0)=>arr.push(colored(new THREE.BoxGeometry(w,hh,d),col,mat(x,y,z,rx_,ry,rz)));
+  const cyl=(arr,r,len,col,x,y,z,rx_=0,ry=0,rz=0,seg=10)=>arr.push(colored(new THREE.CylinderGeometry(r,r,len,seg),col,mat(x,y,z,rx_,ry,rz)));
+  const wheels=(arr,x,z,w,l,r=0.35,ry=0)=>{const c=Math.cos(ry),s_=Math.sin(ry);for(const sx of[-1,1])for(const sz of[-1,1]){const lx=sx*w/2,lz=sz*l/2;cyl(arr,r,0.25,0x1e2124,x+lx*c+lz*s_,r,z-lx*s_+lz*c,0,ry,Math.PI/2,10)}};
+  const YEL=0xf2c20f,WHT=0xeeeeee,GRY=0x8c949b,DRK=0x2d3236,BELT=0x23272a;
+  const sillCargo=Hc-R*0.62,sillPax=Hc-R*0.3;const cg=P.cg||[L*0.25,L*0.65];
+  // cargo: belt loaders (narrowbody) or container loaders with ULDs (widebody), right side
+  for(const c of cg){const z=-h+c;
+   if(!wide){const len=7.6,ang=Math.atan2(sillCargo-0.7,len*0.92);const ry=-0.35;const bx=rx+0.25+Math.cos(ang)*len/2*Math.cos(ry),bz=z-Math.sin(ry)*Math.cos(ang)*len/2;
+    const pivot=new THREE.Matrix4();const belt=new THREE.BoxGeometry(len,0.16,1.15);
+    S.push(colored(belt,BELT,mat(bx,(sillCargo+0.7)/2,bz,0,ry,ang)));
+    for(const sd of[-1,1])S.push(colored(new THREE.BoxGeometry(len,0.3,0.08),WHT,mat(bx-Math.sin(ry)*0*sd,(sillCargo+0.7)/2+0.18,bz+sd*0.6*Math.cos(ry),0,ry,ang)));
+    const cx=rx+0.6+len*0.62*Math.cos(ry),cz=z-Math.sin(ry)*len*0.62;box(S,4.2,0.8,1.9,WHT,cx,0.75,cz,ry);box(S,1.3,1.0,1.6,0x36474f,cx+1.7*Math.cos(ry),1.55,cz-1.7*Math.sin(ry),ry);wheels(S,cx,cz,1.5,3.0,0.32,ry+Math.PI/2)}
+   else{// container loader: platform at sill height on scissors
+    const px=rx+2.4;box(S,4.2,0.35,3.4,WHT,px,sillCargo-0.25,z);box(S,5.6,0.7,3.6,GRY,px+0.8,0.7,z);for(const sz of[-1,1]){cyl(S,0.07,sillCargo*1.15,DRK,px,sillCargo/2,z+sz*1.2,0,0,0.45);cyl(S,0.07,sillCargo*1.15,DRK,px,sillCargo/2,z+sz*1.2,0,0,-0.45)}
+    box(S,1.4,1.5,2.0,0x36474f,px+3.6,1.6,z);wheels(S,px+0.8,z,2.6,4.4,0.35,Math.PI/2);box(S,1.6,1.6,1.5,0xc5cbd0,px,sillCargo+0.75,z)}}
+  // baggage train (animated): tug + 3 carts / container dollies, drives out and back along +x
+  {const T0=0;box(TR,1.6,1.0,2.6,YEL,T0,0.75,0);box(TR,1.2,0.9,1.0,DRK,T0,1.6,0.5);wheels(TR,T0,0,1.4,1.8,0.32,Math.PI/2);
+   for(let k=1;k<=3;k++){const x=T0-k*3.3;box(TR,2.6,0.25,1.6,GRY,x,0.55,0);wheels(TR,x,0,1.3,1.9,0.22,Math.PI/2);cyl(TR,0.03,0.7,DRK,x+1.6,0.55,0,0,0,Math.PI/2,4);
+    if(wide){box(TR,1.55,1.6,1.5,0xc9cfd4,x,1.5,0);box(TR,1.55,0.05,1.52,0x9aa2a8,x,2.31,0)}else{box(TR,2.4,1.3,1.5,0x2f6aa3,x,1.35,0);for(let b=0;b<5;b++)box(TR,0.5+((b*7)%3)*0.1,0.35,0.45,[0x333333,0x6b3d1f,0x1c3f6e,0x4d4d4d,0x7a1d1d][b],x-0.9+b*0.42,2.18,((b%2)-0.5)*0.5)}}}
+  // catering truck at the rear right door: box raised on scissors to the sill (LIFT animates)
+  const zCat=-h+P.doors[P.doors.length-1];const tx=rx+4.4;
+  box(S,7.2,0.8,2.4,WHT,tx+1.5,0.8,zCat);box(S,1.9,1.6,2.3,0x2d5aa0,tx+4.6,1.7,zCat);wheels(S,tx+1.5,zCat,2.0,5.2,0.42,Math.PI/2);
+  box(LIFT,5.4,2.5,2.4,0xf4f4f4,tx-0.1,1.25+1.25,zCat);box(LIFT,1.2,0.12,2.2,GRY,rx+0.85,1.3,zCat);box(LIFT,5.42,0.25,2.42,0x2d5aa0,tx-0.1,3.6,zCat);
+  const SC=[];for(const sz of[-1,1])for(const sg of[-1,1])SC.push(colored(new THREE.BoxGeometry(0.1,1.0,0.1),0x3a4046,mat(tx-0.1,0.5,zCat+sz*1.0,0,0,sg*0.75)));
+  // hydrant dispenser under the right wing, ground power unit at the nose
+  const ex=(info.engs[0]?Math.abs(info.engs.find(e=>e[0]>0)?.[0]||info.engs[0][0]):5)+3.6;const zF=info.le+info.rc*0.7;
+  box(S,2.4,1.2,6.0,0xd9dcde,ex,1.0,zF);box(S,2.2,0.3,3.0,0xc8312a,ex,Math.min(3.2,info.wingY-0.9),zF-0.6);cyl(S,0.08,Math.min(3.2,info.wingY-0.9)-1.2,DRK,ex,1.6+(Math.min(3.2,info.wingY-0.9)-1.6)/2,zF-0.6);wheels(S,ex,zF+0.5,2.0,4.0,0.4);
+  box(S,1.3,1.1,2.0,YEL,2.6,0.85,-h+P.gear.nz-2.5);cyl(S,0.05,2.6,DRK,1.6,0.5,-h+P.gear.nz-2.0,0,0,Math.PI/2.4);
+  // remote stand: passenger stairs at L1 and the last left door, plus a bus
+  if(remote){for(const d of[info.door1,P.doors[P.doors.length-1]]){const z=-h+d,top=sillPax,run=top*1.25,steps=Math.round(top/0.2);
+    for(let k=0;k<steps;k++){const t=(k+0.5)/steps;box(S,1.25,0.06,0.28,GRY,-(rx+0.4+run*(1-t)),top*t,z)}
+    for(const sd of[-1,1])S.push(colored(new THREE.BoxGeometry(Math.hypot(run,top),0.08,0.06),WHT,mat(-(rx+0.4+run/2),top/2+0.9,z+sd*0.65,0,0,-Math.atan2(top,run))));
+    box(S,1.3,0.1,1.4,GRY,-(rx+0.7),top,z);box(S,run+2.5,0.9,2.2,WHT,-(rx+1.5+run/2),0.7,z);box(S,1.6,1.4,2.0,0x2d5aa0,-(rx+run+2.4),1.6,z);wheels(S,-(rx+1.5+run/2),z,1.8,run+1.5,0.38,Math.PI/2)}
+   const bz=-h+info.door1+6;box(S,2.5,2.9,12,0x2d6b3f,-(rx+14),1.75,bz);for(let k=0;k<5;k++)box(S,2.52,0.9,1.6,0x1f2a33,-(rx+14),2.4,bz-4.8+k*2.3);wheels(S,-(rx+14),bz,2.1,8.5,0.5)}
+  // cones at nose, wingtips and tail
+  const cone=(x,z)=>{S.push(colored(new THREE.ConeGeometry(0.2,0.75,8),0xff6a13,mat(x,0.375,z)));S.push(colored(new THREE.CylinderGeometry(0.13,0.15,0.12,8),0xffffff,mat(x,0.45,z)))};
+  cone(0,-h-1.5);cone(-P.S/2,info.lights.navL[2]+0.5);cone(P.S/2,info.lights.navR[2]+0.5);cone(0,h+1.2);
+  const r={s:merge(S),t:merge(TR),l:merge(LIFT),sc:merge(SC),sill:sillPax,catBase:1.3,zCat,rx,cg0:-h+cg[0]};GSEC[k]=r;return r}
+ function buildGSE3(o){const a=o.a;const remote=!(a.brs&&a.brs.length)&&!(a.stand&&a.stand.kind==='GATE');const g=gseParts(a.type,remote);
+  const G=new THREE.Group();const ms=new THREE.Mesh(g.s,gseMat);ms.castShadow=true;G.add(ms);
+  const tr=new THREE.Group();const mt=new THREE.Mesh(g.t,gseMat);mt.castShadow=true;tr.add(mt);tr.position.set(g.rx+9,0,g.cg0+3.5);G.add(tr);
+  const lf=new THREE.Mesh(g.l,gseMat);lf.castShadow=true;G.add(lf);
+  const sc=new THREE.Mesh(g.sc,gseMat);sc.position.y=1.25;G.add(sc);
+  o.body.add(G);o.gse=G;o.gseT=tr;o.gseL=lf;o.gseSc=sc;o.gseG=g;o.gseRemote=remote}
  function updAircraft(dt,t){const seen=new Set();
   for(const a of api.AC()){seen.add(a);let o=AC3.get(a);if(!o)o=build3(a);else if(a.act&&!o.detailed)o=upgrade(o);
    const S=o.st,T=a.T,st=a.st,FT=api.FT;
@@ -301,7 +344,7 @@ window.View3D={create(api,host){
    // place
    const alt=a.alt*0.3048;o.root.position.set(a.x,alt,a.y);o.root.rotation.set(0,-a.h*D2R,0);
    const pz=o.I.gearMainZ;o.pitch.position.set(0,0,pz);o.body.position.set(0,0,-pz);o.pitch.rotation.set(S.pitch*D2R,0,S.bank*D2R,'YXZ');
-   if(o.detailed){const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}
+   if(o.detailed){const far=camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}
     for(const f of o.flaps)f.G.quaternion.setFromAxisAngle(f.axis,S.flap*D2R);for(const f of o.spoils)f.G.quaternion.setFromAxisAngle(f.axis,-S.spoil*45*D2R);
     const on=a.act&&st!=='parked'&&st!=='atStand';const L=o.L,tt=t+a.id*0.37;
     L.navL.visible=L.navR.visible=on;L.bcnT.visible=L.bcnB.visible=on&&(tt%1)<0.12;
@@ -315,7 +358,10 @@ window.View3D={create(api,host){
     o.tug.position.set(a.x+fx*d+(-fy)*side,0,a.y+fy*d+fx*side);o.tug.rotation.y=-a.h*D2R+(side?0.6:0)}
    else if(o.tug){scene.remove(o.tug);o.tug=null}
    // ground vehicles at the stand
-   const gv=(a.gseO||0)>0.5&&!a.act||st==='atStand';if(gv&&!o.gse&&a.M)buildGSE3(o);if(o.gse)o.gse.visible=gv}
+   const gv=(a.gseO||0)>0.5&&!a.act||st==='atStand';if(gv&&o.gse&&o.gseRemote!==(!(a.brs&&a.brs.length)&&!(a.stand&&a.stand.kind==='GATE'))){o.body.remove(o.gse);o.gse=null}
+   if(gv&&!o.gse)buildGSE3(o);if(o.gse){o.gse.visible=gv;if(gv){// baggage train shuttles out and back, catering box rises to the door
+     const k=((t*0.018+a.id*0.137)%1),u=k<0.5?k*2:2-k*2,e=u*u*(3-2*u);o.gseT.position.x=o.gseG.rx+9+e*26;o.gseT.rotation.y=k<0.5?0:Math.PI;
+     const lk=(Math.sin(t*0.05+a.id)+1)/2;const lh=Math.max(0,(o.gseG.sill-1.3)*Math.min(1,lk*1.6));o.gseL.position.y=lh;o.gseSc.scale.y=Math.max(0.05,lh);o.gseSc.visible=lh>0.1}}}
   for(const[a,o]of AC3)if(!seen.has(a)){scene.remove(o.root);if(o.tug)scene.remove(o.tug);AC3.delete(a)}}
 
  // ---------- selection ring & labels ----------
@@ -332,7 +378,7 @@ window.View3D={create(api,host){
  // ---------- camera ----------
  const C={mode:'tower',yaw:-62,pitch:-3,fov:42,tx:300,ty:-300,dist:1800,oyaw:20,opitch:32};
  function towerPos(){const t=api.tower||[738,472,42];return new THREE.Vector3(t[0],t[2]-2.6,t[1])}
- function applyCamera(){
+ function applyCamera(){if(towerG)towerG.visible=C.mode!=='tower';for(const k of['yaw','pitch','fov','tx','ty','dist','oyaw','opitch'])if(!isFinite(C[k]))C[k]={yaw:-62,pitch:-3,fov:42,tx:300,ty:-300,dist:1800,oyaw:20,opitch:32}[k];
   if(C.mode==='tower'){camera.position.copy(towerPos());camera.fov=C.fov;const y=C.yaw*D2R,p=C.pitch*D2R;const d=new THREE.Vector3(Math.sin(y)*Math.cos(p),Math.sin(p),-Math.cos(y)*Math.cos(p));camera.lookAt(camera.position.clone().add(d))}
   else{let tx=C.tx,ty=C.ty,tz=0;if(C.mode==='follow'&&api.sel()){const a=api.sel();tx=a.x;ty=a.y;tz=a.alt*0.3048;C.tx=tx;C.ty=ty}
    camera.fov=50;const y=C.oyaw*D2R,p=C.opitch*D2R;camera.position.set(tx+Math.sin(y)*Math.cos(p)*C.dist,tz+Math.sin(p)*C.dist+2,ty-Math.cos(y)*Math.cos(p)*C.dist);camera.lookAt(tx,tz,ty)}
@@ -375,6 +421,7 @@ window.View3D={create(api,host){
   C.oyaw+=rot*70*dt*fast;C.opitch=clamp(C.opitch+tilt*35*dt,3,85);
   const v=Math.max(25,C.dist*0.9)*dt*fast,y=C.oyaw*D2R;// forward = from camera towards the target on the ground
   C.tx+=(-Math.sin(y)*f-Math.cos(y)*r)*v;C.ty+=(Math.cos(y)*f-Math.sin(y)*r)*v}
+ const FR={n:0,acc:0,c:0};renderer.shadowMap.needsUpdate=true;
  function frame(dt){if(!alive)return;const t=performance.now()/1000;keyCam(Math.min(dt,0.1));
   for(const o of B3)updBridge(o);
   updAircraft(dt,t);
@@ -383,7 +430,9 @@ window.View3D={create(api,host){
   for(const p of papis){const dx=camera.position.x-p.x,dz=camera.position.z-p.y;const ang=Math.atan2(camera.position.y,Math.hypot(dx,dz))/D2R;const th=[p.ang+0.5,p.ang+0.17,p.ang-0.17,p.ang-0.5];for(let k=0;k<4;k++)p.lights[k].material.color.setHex(ang>th[k]?0xffffff:0xff2a2a)}
   const ph=(t*2)%1;rabbit.forEach((r,i)=>{const on=Math.abs(1-(r[3]-330)/600-ph)<0.04;rcol[i*3]=rcol[i*3+1]=rcol[i*3+2]=on?1:0});rg.attributes.color.needsUpdate=true;
   const s=api.sel();if(s&&s.act){ring.visible=true;ring.position.set(s.x,s.alt*0.3048+0.3,s.y);const r=s.T.S*0.62;ring.scale.set(r,1,r)}else ring.visible=false;
-  applyCamera();renderer.render(scene,camera);updLabels()}
+  applyCamera();FR.n++;if(FR.n%2===0)renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);if(FR.n%2===0)updLabels();
+  // adaptive resolution: keep the frame rate up on slower machines
+  FR.acc+=dt;FR.c++;if(FR.acc>2){const fps=FR.c/FR.acc;FR.acc=0;FR.c=0;const np=fps<38?Math.max(0.7,PR-0.15):fps>57?Math.min(PR_MAX,PR+0.1):PR;if(Math.abs(np-PR)>0.01){PR=np;renderer.setPixelRatio(PR);renderer.setSize(W(),H())}}}
  return{C,scene,camera,frame,destroy(){alive=false;removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',blur);ro.disconnect();renderer.dispose();cv.remove();labels.remove();bar.remove();hint.remove()},setMode};
 }};
 })();
