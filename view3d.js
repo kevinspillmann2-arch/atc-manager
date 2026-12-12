@@ -384,6 +384,6 @@ window.View3D={create(api,host){
   const ph=(t*2)%1;rabbit.forEach((r,i)=>{const on=Math.abs(1-(r[3]-330)/600-ph)<0.04;rcol[i*3]=rcol[i*3+1]=rcol[i*3+2]=on?1:0});rg.attributes.color.needsUpdate=true;
   const s=api.sel();if(s&&s.act){ring.visible=true;ring.position.set(s.x,s.alt*0.3048+0.3,s.y);const r=s.T.S*0.62;ring.scale.set(r,1,r)}else ring.visible=false;
   applyCamera();renderer.render(scene,camera);updLabels()}
- return{C,scene,frame,destroy(){alive=false;removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',blur);ro.disconnect();renderer.dispose();cv.remove();labels.remove();bar.remove();hint.remove()},setMode};
+ return{C,scene,camera,frame,destroy(){alive=false;removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',blur);ro.disconnect();renderer.dispose();cv.remove();labels.remove();bar.remove();hint.remove()},setMode};
 }};
 })();
