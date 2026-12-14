@@ -159,7 +159,7 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
   ejet:{x0:.07,x1:.48,yb:.27,yt:.52,side:[[.34,.28,.53,0],[.2,.3,.48,-.05]],g:.045,rs:.1},
   crj:{x0:.07,x1:.46,yb:.24,yt:.48,side:[[.34,.25,.49,0],[.2,.27,.45,-.05]],g:.045,rs:.1}};
  const CKF=CKP[n.ck]||CKP.airbus;const D=P.doors.slice();
- if(!lo){const F=CKF;
+ {const F=CKF;const QC=lo?12:44,QV=lo?2:6;
   // one continuous glass band around the nose: front part follows the windscreen (front view), side part follows the side windows (side view);
   // every row runs along the same height line, so front and side meet seamlessly at the corner post
   const zc0=(frontZ(F.x1,(F.yb+F.yt)/2)+h)/R;const doorR=(P.doors[0]-(R>2.3?0.5:0.5)-0.35)/R;// side glazing must end ahead of door 1
@@ -173,15 +173,22 @@ function build(type,liv,lo){AF=lo?AFL:AFH;if(typeof liv!=='object')liv={tail:liv
    S.push(loft(rings,false,col,false,false,colFn?(i,j)=>colFn(i/NV,j/NC):null))}};
   const cAtSide=zOff=>cf+(1-cf)*(zOff/Ls);
   {let zr=0;for(let k=0;k<=8;k++){const p=band(1,k/8,1,0);zr=Math.max(zr,p[2]+h)}out.ckRear=zr;D[0]=Math.max(D[0],zr+0.4+0.5);}
-  if(F.mask)strip(0,1.04,-0.3,1.22,0.016,0x0b1015,30,6);
+  if(F.mask)strip(0,1.04,-0.3,1.22,0.016,0x0b1015,lo?10:30,lo?2:6);
   // glass: darker at the bottom, sky reflection towards the top
   const G0=new THREE.Color(0x111a22),G1=new THREE.Color(0x355063),tmp=new THREE.Color();
-  strip(0,1,0,1,0.028,0x182430,44,6,(v)=>{tmp.copy(G0).lerp(G1,Math.pow(v,1.6));return tmp.getHex()});
+  strip(0,1,0,1,0.028,0x182430,QC,QV,(v)=>{tmp.copy(G0).lerp(G1,Math.pow(v,1.6));return tmp.getHex()});
   // frame: thin border along the top and the bottom edge
-  const FR=F.mask?0x0b1015:0x5b646c;strip(0,1,-0.09,0,0.03,FR,44,1);strip(0,1,1,1.07,0.03,FR,44,1);
+  const FR=F.mask?0x0b1015:0x5b646c;if(!lo){strip(0,1,-0.09,0,0.03,FR,44,1);strip(0,1,1,1.07,0.03,FR,44,1);}
   // posts: centre post, corner post, posts between the side windows, rear edge
   const post=(c,wdt)=>strip(c-wdt,c+wdt,-0.05,1.05,0.036,FR,2,6);
-  post(0.0,0.012);post(cf,0.016);let z=0;for(let k=0;k<sides.length-1;k++){z+=sides[k][0];post(cAtSide(z+gap/2),gap/Ls*(1-cf)/2+0.004);z+=gap}post(1.0,0.012);
+  if(!lo){post(0.0,0.012);post(cf,0.016);let z=0;for(let k=0;k<sides.length-1;k++){z+=sides[k][0];post(cAtSide(z+gap/2),gap/Ls*(1-cf)/2+0.004);z+=gap}post(1.0,0.012);}
+ }
+ if(lo){// far-away version: each window row is one dark band, broken where the doors are
+ for(const[ry,z0,z1]of P.win.rows){const y=ry*R,th=Math.acos(clamp(y/R,-1,1)),da=0.2/R/D2R;let a0=null,last=null;
+  const flush=()=>{if(a0!=null)for(const s of[-1,1])S.push(patch(-h+a0-0.12,-h+last+0.12,s*(th/D2R-da*0.8),s*(th/D2R+da*0.8),0.02,0x26313b,1,1));a0=null};
+  for(let z=(ry<0.4?Math.max(z0,D[0]+0.8):z0);z<=z1;z+=P.win.p){const skip=(D.some(d=>Math.abs(d-z)<(R>2.3||d===D[0]||d===D[D.length-1]?0.8:0.5))&&ry<0.4)||(P.ud&&ry>=0.4&&P.ud.some(d=>Math.abs(d-z)<0.75));
+   if(skip){flush();continue}if(a0==null)a0=z;last=z}flush()}
+ for(const s of[-1,1])for(const d of D){const big=d===D[0]||d===D[D.length-1]||R>2.3,w=big?1.0:0.62,th=Math.acos(0.04)/D2R,da=(big?1.95:1.4)/R/D2R/2;S.push(patch(-h+d-w/2,-h+d+w/2,s*(th-da),s*(th+da),0.014,0xcdd3d8,1,3))}
  }
  if(!lo){
  // cabin windows (dark) and doors
