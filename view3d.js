@@ -37,7 +37,7 @@ window.View3D={create(api,host){
  // sky dome gradient
  {const g=new THREE.SphereGeometry(80000,32,16);const c=[];const p=g.attributes.position;const top=new THREE.Color(0x6f9fd6),hor=new THREE.Color(0xd3e1ec);for(let i=0;i<p.count;i++){const y=p.getY(i)/80000;const t=clamp(y*2.2,0,1);const col=hor.clone().lerp(top,t);c.push(col.r,col.g,col.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));m.renderOrder=-1;scene.add(m)}
- const ready={ground:false};let towerG=null;
+ const ready={ground:false};let towerG=null,alive=true;
  const glow=glowTex();
  const status=t=>api.status&&api.status(t);
 
@@ -181,7 +181,7 @@ window.View3D={create(api,host){
   const cab=new THREE.Mesh(new THREE.CylinderGeometry(7.6,6.6,5,12),glass);cab.position.y=th-2.5;
   const roof=new THREE.Mesh(new THREE.CylinderGeometry(6,8.2,1.2,12),conc);roof.position.y=th+0.6;
   const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,9,6),new THREE.MeshLambertMaterial({color:0xc03030}));mast.position.set(2,th+5,0);
-  for(const m of[shaft,base,floor,cab,roof,mast]){m.castShadow=true;m.receiveShadow=true;tw.add(m)}if(real){api.tower=[739.8,473.5,44.4];towerG=real.userData.cab}/* the real tower is part of the building model */else{scene.add(tw);towerG=tw;api.tower=[tx,ty,th]}
+  for(const m of[shaft,base,floor,cab,roof,mast]){m.castShadow=true;m.receiveShadow=true;tw.add(m)}if(real){api.tower=[739.8,473.5,41.4]}/* the real tower is part of the building model */else{scene.add(tw);towerG=tw;api.tower=[tx,ty,th]}
   // windsocks (wind 140° → sock points to 320°)
   for(const[sx,sy]of W3.socks){const g=new THREE.Group();g.position.set(sx,0,sy);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,6,6),new THREE.MeshLambertMaterial({color:0xdedede}));pole.position.y=3;g.add(pole);
    const sock=new THREE.Group();sock.position.y=5.8;const cg=new THREE.CylinderGeometry(0.45,0.2,3.6,12,5,true);cg.rotateZ(-Math.PI/2);cg.translate(1.8,0,0);
@@ -244,7 +244,8 @@ window.View3D={create(api,host){
   const dx=e[0]-P[0],dz=e[1]-P[1],dl=Math.hypot(dx,dz)||1;const ang=Math.atan2(dx,dz);
   o.canopy.scale.set(3.3,3.0,0.7);o.canopy.position.set(e[0]+dx/dl*1.9,hEnd+1.4,e[1]+dz/dl*1.9);o.canopy.rotation.y=ang;
   o.drive.position.set(e[0]-dx/dl*5,0,e[1]-dz/dl*5);o.drive.rotation.y=ang;const top=hEnd-0.1;for(const c of o.drive.children)if(c.userData.leg){c.scale.y=top;c.position.y=top/2}}
- for(const b of api.BRS())B3.push(buildBridge(b));
+ let ground=null;const oldBridges=()=>{for(const b of api.BRS())B3.push(buildBridge(b))};
+ (window.Boden3D&&window.ACGLB?Boden3D.load():Promise.reject(new Error('boden3d.js fehlt'))).then(async G=>{const real=await airport;if(!alive)return;ground=Boden3D.create({scene,G,env:ACGLB.env(),api,camera,SPEC:AC3D.SPEC,equip:real&&real.userData.equip});if(!real)ground.tower.visible=false,ground.noTower=true}).catch(e=>{console.warn('Neue Brücken und Fahrzeuge nicht geladen, einfache Version wird benutzt',e);oldBridges()});
 
  // ---------- aircraft (detailed models from models3d.js) ----------
  const acMat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:55,specular:0x555555,side:THREE.DoubleSide});
@@ -269,13 +270,10 @@ window.View3D={create(api,host){
   const o={a,root,pitch,body,mesh,detailed:false,I,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
   if(a.act)addDetail(o,p,col);
   scene.add(root);AC3.set(a,o);return o}
- // Blender model (aircraft-glb.js) close up, the simple mesh from models3d.js far away
- function build3glb(a,liv,glb){const lo=staticGeo(a.type,liv,!a.act,true,a.al.c),I=lo.parts.info;const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);
-  const ml=new THREE.Mesh(lo.geo,acMat);ml.castShadow=true;let mesh;
-  if(a.act){mesh=glb.mesh;body.add(mesh);ml.visible=false;body.add(ml);mesh.userData.lo=ml}
-  else{mesh=new THREE.LOD();mesh.addLevel(glb.mesh,0);mesh.addLevel(ml,110+a.T.L*2.2);body.add(mesh)}
-  const o={a,root,pitch,body,mesh,detailed:false,I,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
-  if(a.act){o.detailed=true;o.gears=glb.gears;o.flaps=glb.flaps;o.spoils=glb.spoils;o.bay=glb.bay;if(o.bay)body.add(o.bay);for(const q of[...o.gears,...o.flaps,...o.spoils])body.add(q.G);addLights(o)}
+ // Blender model (aircraft-glb.js): near and far version look alike, a light copy casts the shadow
+ function build3glb(a,liv,glb){const I=AC3D.build(a.type,liv,true).info;const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);body.add(glb.mesh,glb.far,glb.shadow);glb.far.visible=false;
+  const o={a,root,pitch,body,mesh:glb.mesh,far:glb.far,glb:true,detailed:false,I,H:a.h,steer:0,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
+  if(a.act){o.detailed=true;o.gears=glb.gears;o.flaps=glb.flaps;o.spoils=glb.spoils;o.bay=glb.bay;o.wheels=glb.wheels;o.steerG=glb.steer;if(o.bay)body.add(o.bay);for(const q of[...o.gears,...o.flaps,...o.spoils])body.add(q.G);addLights(o)}
   scene.add(root);AC3.set(a,o);return o}
  function addDetail(o,p,col){o.detailed=true;
   o.gears=p.gears.map(g=>{const G=new THREE.Group();G.position.set(...g.pivot);const m=new THREE.Mesh(merge(g.geos),acMat);m.castShadow=true;G.add(m);o.body.add(G);return{G,axis:g.axis,dir:g.dir}});
@@ -351,10 +349,16 @@ window.View3D={create(api,host){
    if(!a.act){gearT=1;flapT=0}
    const k=Math.min(1,dt/8),kf=Math.min(1,dt/6);S.gear+=clamp(gearT-S.gear,-dt/9,dt/9);S.flap+=clamp(flapT-S.flap,-dt*4,dt*4);S.spoil+=clamp(spoilT-S.spoil,-dt*1.2,dt*2.5);S.pitch+=clamp(pitchT-S.pitch,-dt*2.2,dt*2.2);
    const turn=o.lastH==null?0:ad(a.h,o.lastH)/Math.max(dt,1e-3);o.lastH=a.h;S.bank=lerp(S.bank,air?clamp(-turn*3,-25,25):0,Math.min(1,dt*1.5));
-   // place
-   const alt=a.alt*0.3048;o.root.position.set(a.x,alt,a.y);o.root.rotation.set(0,-a.h*D2R,0);
-   const pz=o.I.gearMainZ;o.pitch.position.set(0,0,pz);o.body.position.set(0,0,-pz);o.pitch.rotation.set(S.pitch*D2R,0,S.bank*D2R,'YXZ');
-   if(o.detailed){const far=camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}if(o.bay)o.bay.visible=g>0.02;
+   // place: the shown heading follows softly, nose wheel angle and wheel speed follow from the motion
+   const sp=api.speed?api.speed():1,dS=dt*sp;let hd=a.h;
+   if(o.glb&&a.act){const e=ad(a.h,o.H);if(Math.abs(e)>25)o.H=a.h;else{const b=o.H;o.H=o.H+e*(1-Math.exp(-dS/.28));if(dS>0){const w=ad(o.H,b)*D2R/dS,P=AC3D.SPEC[a.type]||AC3D.SPEC.A320,v=a.v;const want=air?0:Math.abs(v)>.25?clamp(Math.atan(P.gear.wb*w/v),-1.15,1.15):o.steer;o.steer+=clamp(want-o.steer,-dS*.7,dS*.7)*Math.min(1,dS*9+.02);
+      o.acc=lerp(o.acc||0,clamp((v-(o.v0??v))/dS,-3,3),Math.min(1,dS*2.2));o.v0=v;o.roll=(air?(o.roll||0)*(1-dS*.25):v)}}hd=o.H;
+    if(o.steerG)o.steerG.rotation.y=-o.steer;for(const w of o.wheels)w.G.rotation.x-=(o.roll||0)*dS/w.r}
+   const nod=o.glb&&!air?clamp(-(o.acc||0)*.42,-.7,.7):0;
+   const alt=a.alt*0.3048;o.root.position.set(a.x,alt,a.y);o.root.rotation.set(0,-hd*D2R,0);
+   const pz=o.I.gearMainZ;o.pitch.position.set(0,0,pz);o.body.position.set(0,0,-pz);o.pitch.rotation.set((S.pitch-nod*-1)*D2R,0,S.bank*D2R,'YXZ');
+   if(o.glb){const D=camera.position.distanceTo(o.root.position)/(50/camera.fov),f=D>(o.far.visible?165:180)+T.L*2.6;o.mesh.visible=!f;o.far.visible=f}
+   if(o.detailed){const far=o.glb?o.far.visible:camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}if(o.bay)o.bay.visible=g>0.02;
     for(const f of o.flaps)f.G.quaternion.setFromAxisAngle(f.axis,S.flap*D2R);for(const f of o.spoils)f.G.quaternion.setFromAxisAngle(f.axis,-S.spoil*45*D2R);
     const on=a.act&&st!=='parked'&&st!=='atStand';const L=o.L,tt=t+a.id*0.37;
     L.navL.visible=L.navR.visible=on;L.bcnT.visible=L.bcnB.visible=on&&(tt%1)<0.12;
@@ -362,14 +366,14 @@ window.View3D={create(api,host){
     L.landL.visible=L.landR.visible=on&&['final','rollout','roll','climb','ga','lined'].includes(st)&&a.alt<3000}
    // tug
    const tugOn=st==='pushwait'||st==='push'||(a.tugOff&&api.simT()-a.tugOff<14);
-   if(tugOn){if(!o.tug)o.tug=makeTug();const hr=a.h*D2R,fx=Math.sin(hr),fy=-Math.cos(hr);let d=T.L/2+4.6,side=0,op=1;
+   if(tugOn&&!ground){if(!o.tug)o.tug=makeTug();const hr=a.h*D2R,fx=Math.sin(hr),fy=-Math.cos(hr);let d=T.L/2+4.6,side=0,op=1;
     if(st==='pushwait')d+=clamp((a.pushT-api.simT())/10,0,1)*40;
     if(st!=='push'&&st!=='pushwait'){const k2=(api.simT()-a.tugOff)/14;d+=k2*10;side=k2*30}
     o.tug.position.set(a.x+fx*d+(-fy)*side,0,a.y+fy*d+fx*side);o.tug.rotation.y=-a.h*D2R+(side?0.6:0)}
    else if(o.tug){scene.remove(o.tug);o.tug=null}
    // ground vehicles at the stand
    const gv=(a.gseO||0)>0.5&&!a.act||st==='atStand';if(gv&&o.gse&&o.gseRemote!==(!(a.brs&&a.brs.length)&&!(a.stand&&a.stand.kind==='GATE'))){o.body.remove(o.gse);o.gse=null}
-   if(gv&&!o.gse)buildGSE3(o);if(o.gse){o.gse.visible=gv;if(gv){// baggage train shuttles out and back, catering box rises to the door
+   if(ground&&o.gse){o.body.remove(o.gse);o.gse=null}if(gv&&!o.gse&&!ground)buildGSE3(o);if(o.gse){o.gse.visible=gv;if(gv){// baggage train shuttles out and back, catering box rises to the door
      const k=((t*0.018+a.id*0.137)%1),u=k<0.5?k*2:2-k*2,e=u*u*(3-2*u);o.gseT.position.x=o.gseG.rx+9+e*26;o.gseT.rotation.y=k<0.5?0:Math.PI;
      const lk=(Math.sin(t*0.05+a.id)+1)/2;const lh=Math.max(0,(o.gseG.sill-1.3)*Math.min(1,lk*1.6));o.gseL.position.y=lh;o.gseSc.scale.y=Math.max(0.05,lh);o.gseSc.visible=lh>0.1}}}
   for(const[a,o]of AC3)if(!seen.has(a)){scene.remove(o.root);if(o.tug)scene.remove(o.tug);AC3.delete(a)}}
@@ -388,7 +392,7 @@ window.View3D={create(api,host){
  // ---------- camera ----------
  const C={mode:'tower',yaw:-62,pitch:-3,fov:42,tx:300,ty:-300,dist:1800,oyaw:20,opitch:32};
  function towerPos(){const t=api.tower||[738,472,42];return new THREE.Vector3(t[0],t[2]-2.6,t[1])}
- function applyCamera(){if(towerG)towerG.visible=C.mode!=='tower';for(const k of['yaw','pitch','fov','tx','ty','dist','oyaw','opitch'])if(!isFinite(C[k]))C[k]={yaw:-62,pitch:-3,fov:42,tx:300,ty:-300,dist:1800,oyaw:20,opitch:32}[k];
+ function applyCamera(){if(towerG)towerG.visible=C.mode!=='tower';if(ground&&!ground.noTower)ground.tower.visible=C.mode!=='tower';for(const k of['yaw','pitch','fov','tx','ty','dist','oyaw','opitch'])if(!isFinite(C[k]))C[k]={yaw:-62,pitch:-3,fov:42,tx:300,ty:-300,dist:1800,oyaw:20,opitch:32}[k];
   if(C.mode==='tower'){camera.position.copy(towerPos());camera.fov=C.fov;const y=C.yaw*D2R,p=C.pitch*D2R;const d=new THREE.Vector3(Math.sin(y)*Math.cos(p),Math.sin(p),-Math.cos(y)*Math.cos(p));camera.lookAt(camera.position.clone().add(d))}
   else{let tx=C.tx,ty=C.ty,tz=0;if(C.mode==='follow'&&api.sel()){const a=api.sel();tx=a.x;ty=a.y;tz=a.alt*0.3048;C.tx=tx;C.ty=ty}
    camera.fov=50;const y=C.oyaw*D2R,p=C.opitch*D2R;camera.position.set(tx+Math.sin(y)*Math.cos(p)*C.dist,tz+Math.sin(p)*C.dist+2,ty-Math.cos(y)*Math.cos(p)*C.dist);camera.lookAt(tx,tz,ty)}
@@ -417,8 +421,7 @@ window.View3D={create(api,host){
  const hint=document.createElement('div');hint.dataset.k=1;hint.style.cssText='position:absolute;left:50%;bottom:62px;transform:translateX(-50%);background:#0d1512cc;color:#fff;font:500 13px Barlow;padding:5px 12px;border-radius:99px;pointer-events:none';hint.textContent='W/A/S/D: bewegen · Q/E: drehen · R/F: neigen · Shift: schneller · Mausrad: zoomen · Klick: Flugzeug wählen';host.appendChild(hint);setTimeout(()=>hint.remove(),12000);
 
  // ---------- loop ----------
- const ro=new ResizeObserver(()=>{renderer.setSize(W(),H());camera.aspect=W()/H();camera.updateProjectionMatrix()});ro.observe(host);
- let alive=true;
+ const ro=new ResizeObserver(()=>{FR.size=true});ro.observe(host);
  // keyboard camera: W/S forward/back, A/D sideways, Q/E rotate, R/F tilt, Shift = faster, mouse wheel = zoom
  const KEYS=new Set();const typing=()=>{const a=document.activeElement;return a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.isContentEditable)};
  const kd=e=>{if(typing()||e.ctrlKey||e.metaKey||e.altKey||(api.pttKey&&e.code===api.pttKey()))return;const k=e.key.toLowerCase();if('wasdqerf'.includes(k)&&k.length===1){KEYS.add(k);e.preventDefault()}if(e.key==='Shift')KEYS.add('shift')};
@@ -432,9 +435,9 @@ window.View3D={create(api,host){
   const v=Math.max(25,C.dist*0.9)*dt*fast,y=C.oyaw*D2R;// forward = from camera towards the target on the ground
   C.tx+=(-Math.sin(y)*f-Math.cos(y)*r)*v;C.ty+=(Math.cos(y)*f-Math.sin(y)*r)*v}
  const FR={n:0,acc:0,c:0};renderer.shadowMap.needsUpdate=true;
- function frame(dt){if(!alive)return;const t=performance.now()/1000;keyCam(Math.min(dt,0.1));
+ function frame(dt){if(!alive)return;if(FR.size){FR.size=false;renderer.setPixelRatio(PR);renderer.setSize(W(),H());camera.aspect=W()/H();camera.updateProjectionMatrix()}/* resizing clears the picture: only right before drawing */const t=performance.now()/1000;keyCam(Math.min(dt,0.1));
   for(const o of B3)updBridge(o);
-  updAircraft(dt,t);
+  updAircraft(dt,t);if(ground)ground.frame(dt*api.speed(),api.simT()+t*.05,AC3.values());
   // windsocks sway, PAPI colours, approach "rabbit"
   for(let i=0;i<socks.length;i++){const s=socks[i];s.rotation.z=Math.sin(t*1.3+i)*0.05;s.rotation.y=-(230*D2R)+Math.sin(t*0.7)*0.06}
   for(const p of papis){const dx=camera.position.x-p.x,dz=camera.position.z-p.y;const ang=Math.atan2(camera.position.y,Math.hypot(dx,dz))/D2R;const th=[p.ang+0.5,p.ang+0.17,p.ang-0.17,p.ang-0.5];for(let k=0;k<4;k++)p.lights[k].material.color.setHex(ang>th[k]?0xffffff:0xff2a2a)}
@@ -442,7 +445,7 @@ window.View3D={create(api,host){
   const s=api.sel();if(s&&s.act){ring.visible=true;ring.position.set(s.x,s.alt*0.3048+0.3,s.y);const r=s.T.S*0.62;ring.scale.set(r,1,r)}else ring.visible=false;
   applyCamera();FR.n++;if(FR.n%2===0)renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);if(FR.n%2===0)updLabels();
   // adaptive resolution: keep the frame rate up on slower machines
-  FR.acc+=dt;FR.c++;if(FR.acc>2){const fps=FR.c/FR.acc;FR.acc=0;FR.c=0;const np=fps<38?Math.max(0.7,PR-0.15):fps>57?Math.min(PR_MAX,PR+0.1):PR;if(Math.abs(np-PR)>0.01){PR=np;renderer.setPixelRatio(PR);renderer.setSize(W(),H())}}}
+  FR.acc+=dt;FR.c++;if(FR.acc>2){const fps=FR.c/FR.acc;FR.acc=0;FR.c=0;const low=fps<40;FR.lo=low?(FR.lo||0)+1:0;FR.hi=fps>58?(FR.hi||0)+1:0;const np=FR.lo>1?Math.max(0.7,PR-0.15):FR.hi>9?Math.min(PR_MAX,PR+0.1):PR;if(np!==PR)FR.lo=FR.hi=0;if(Math.abs(np-PR)>0.01){PR=np;FR.size=true}}}
  return{C,scene,camera,frame,destroy(){alive=false;removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',blur);ro.disconnect();renderer.dispose();cv.remove();labels.remove();bar.remove();hint.remove()},setMode};
 }};
 })();

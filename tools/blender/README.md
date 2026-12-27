@@ -16,4 +16,4 @@ python sync_game.py
 - `sync_game.py`: überträgt Höhe, Flügel, Fahrwerk, Triebwerke und Türen nach `models3d.js`
 - `render.py out/A320.blend bild.png hero 1600 48`: Vorschaubild (side, hero, nose, noseside, glass, cabin, engine, rear, top, front, gear, wing, below)
 
-`aircraft-glb.js` lädt im Spiel nur die gerade benötigten Typen und färbt sie pro Airline. Aus der Ferne und als Reserve dienen die einfachen Modelle aus `models3d.js`.
+`aircraft-glb.js` lädt im Spiel nur die gerade benötigten Typen und färbt sie pro Airline. Aus der Ferne erscheint `<TYP>_f.glb`, eine leichtere Fassung desselben Modells (erzeugt von `compress.mjs`). Nur wenn eine Datei nicht geladen werden kann, erscheint das einfache Modell aus `models3d.js`. `steerNose` lenkt, die `wheel*`-Teile drehen sich.

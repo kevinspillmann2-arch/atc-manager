@@ -686,7 +686,7 @@ function moveAlong(a,dt){
  while(m>0&&a.seg<P.length-1){const t=P[a.seg+1];const d=Math.hypot(t[0]-a.x,t[1]-a.y);
   if(d<=m){a.x=t[0];a.y=t[1];m-=d;a.seg++;const h=a.holds[a.seg];if(h&&!holdCleared(a,h)){a.v=0;return 'hold'}if(h)h.done=true}
   else{a.x+=(t[0]-a.x)/d*m;a.y+=(t[1]-a.y)/d*m;m=0}}
- if(a.seg<P.length-1){let t=P[a.seg+1],j=a.seg+1;const LA=Math.max(3,a.v*0.8);while(j<P.length-1&&Math.hypot(t[0]-a.x,t[1]-a.y)<LA){j++;t=P[j]}if(Math.hypot(t[0]-a.x,t[1]-a.y)>0.5){const th=brg(a.x,a.y,t[0],t[1]);const rate=Math.max(25,a.v*10);a.h=nrm(a.h+clamp(ad(th,a.h),-rate*dt,rate*dt))}}
+ if(a.seg<P.length-1){let t=P[a.seg+1],j=a.seg+1;const LA=Math.max(3,a.v*0.8);while(j<P.length-1&&Math.hypot(t[0]-a.x,t[1]-a.y)<LA){j++;t=P[j]}if(Math.hypot(t[0]-a.x,t[1]-a.y)>0.5){const th=brg(a.x,a.y,t[0],t[1]);const e=ad(th,a.h),rate=Math.max(12,deg(a.v/(a.T.L*0.2))),want=clamp(e*1.5,-rate,rate);a.hr=(a.hr||0)+clamp(want-(a.hr||0),-45*dt,45*dt);if(e*a.hr>0&&Math.abs(a.hr*dt)>Math.abs(e))a.hr=e/dt;a.h=nrm(a.h+a.hr*dt)}}
  return a.seg>=P.length-1?'end':'move'}
 function aheadPts(a,maxD){const P=a.path;if(!P||a.seg==null)return[];const out=[];let d=0,q=[a.x,a.y];for(let i=a.seg+1;i<P.length&&d<maxD;i++){d+=dist(q,P[i]);q=P[i];out.push([q[0],q[1],d])}return out}
 const MOVING=new Set(['taxi','lineup','vacating','push']);
@@ -1173,10 +1173,13 @@ window.claude?.use?.('sample').then(x=>{if(x)AI=x}).catch(()=>{});
 
 // ================= loop =================
 let last=0,acc=0,uiT=0;
+// the simulation runs in steps of 0.1 s; everything drawn uses positions interpolated between the last two steps
+function smooth(fn){const f=acc/0.1,sv=[];for(const a of AC){const p=a._p;if(!p||!a.act)continue;const dx=a.x-p[0],dy=a.y-p[1];if(dx*dx+dy*dy>900)continue;sv.push([a,a.x,a.y,a.h,a.alt]);a.x=p[0]+dx*f;a.y=p[1]+dy*f;a.h=nrm(p[2]+ad(a.h,p[2])*f);a.alt=p[3]+(a.alt-p[3])*f}
+ try{fn()}finally{for(const[a,x,y,h,l]of sv){a.x=x;a.y=y;a.h=h;a.alt=l}}}
 function loop(t){requestAnimationFrame(loop);const dt=Math.min((t-(last||t))/1000,0.1);last=t;
- if(G&&!paused&&!G.over){acc+=dt*speedMul;while(acc>0.1){step(0.1);acc-=0.1}}
+ if(G&&!paused&&!G.over){acc+=dt*speedMul;while(acc>0.1){for(const a of AC)if(a.act)a._p=[a.x,a.y,a.h,a.alt];step(0.1);acc-=0.1}}
  animTick(dt,G&&!paused&&!G.over?dt*speedMul:0);
- if(V3){V3.frame(dt);mmTick()}else for(const a of AC)if(a.act||a._dz){draw(a);a._dz=0}
+ smooth(()=>{if(V3){V3.frame(dt);mmTick()}else for(const a of AC)if(a.act||a._dz){draw(a);a._dz=0}});
  uiT+=dt;if(uiT>0.4&&G){uiT=0;live();stats();strips();schedule();atis();if(sel&&sel.path)drawRoute();if(sel&&!sel.act)select(null);if(_dirty){_dirty=false;panel()}}}
 document.querySelectorAll('[data-sp]').forEach(b=>b.onclick=()=>{speedMul=+b.dataset.sp;document.querySelectorAll('[data-sp]').forEach(x=>x.classList.toggle('on',x===b))});
 $('pz').onclick=()=>{if(!G||G.over)return;paused=!paused;$('pz').textContent=paused?'▶ Weiter':'⏸ Pause'};
@@ -1264,9 +1267,9 @@ var V3=null,v3Busy=false;
 function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s)})}
 async function enter3D(){if(V3||v3Busy||!DATA||CFG.theme==='dark')return;v3Busy=true;
  const host=document.createElement('div');host.id='v3';view.insertBefore(host,sv.nextSibling);const st=document.createElement('div');st.id='v3st';st.textContent='3D wird geladen …';host.appendChild(st);
- try{if(!window.THREE)await loadJS('three.min.js');if(!window.AC3D)await loadJS('models3d.js');if(!window.ACGLB){await loadJS('GLTFLoader.js');await loadJS('meshopt_decoder.js');await loadJS('aircraft-glb.js')}await ACGLB.load(AC.map(a=>a.type));if(!window.Airport3D)await loadJS('airport3d.js').catch(()=>{});if(!window.View3D)await loadJS('view3d.js');
+ try{if(!window.THREE)await loadJS('three.min.js');if(!window.AC3D)await loadJS('models3d.js');if(!window.ACGLB){await loadJS('GLTFLoader.js');await loadJS('meshopt_decoder.js');await loadJS('aircraft-glb.js')}await ACGLB.load(AC.map(a=>a.type));if(!window.Airport3D)await loadJS('airport3d.js').catch(()=>{});if(!window.Boden3D)await loadJS('boden3d.js').catch(()=>{});if(!window.View3D)await loadJS('view3d.js');
   const t=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');if(!t)throw new Error('WebGL fehlt');
-  V3=View3D.create({AC:()=>AC,RW,Ed,Nn,BRS:()=>BRS,TYPES,GEO,simT:()=>simT,sel:()=>sel,select:a=>{select(a)},svgUrl:'map.svg',worldUrl:'world3d.json',mapBox:[-2600,-4000,5900,7000],status:x=>{st.textContent=x},exit:exit3D,pttKey:()=>CFG.key},host);
+  V3=View3D.create({AC:()=>AC,RW,Ed,Nn,BRS:()=>BRS,TYPES,GEO,simT:()=>simT,speed:()=>G&&!paused&&!G.over?speedMul:0,sel:()=>sel,select:a=>{select(a)},svgUrl:'map.svg',worldUrl:'world3d.json',mapBox:[-2600,-4000,5900,7000],status:x=>{st.textContent=x},exit:exit3D,pttKey:()=>CFG.key},host);
   host.appendChild(st);sv.style.visibility='hidden';mmInit();setTimeout(mmLayout,50);$('b3d').classList.add('on');$('b3d').textContent='🗺 2D';document.documentElement.classList.add('v3on')}
  catch(e){console.error(e);st.textContent='3D konnte nicht gestartet werden ('+e.message+')';setTimeout(()=>host.remove(),3500)}
  v3Busy=false}

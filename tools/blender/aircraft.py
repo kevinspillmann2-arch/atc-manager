@@ -418,20 +418,22 @@ class Craft:
         for i in range(9):
             a = 2*math.pi*i/9; p = np.array([x+k*.245*w, s+math.sin(a)*.34*r, z+math.cos(a)*.34*r]); tube(o, p, p+[k*.012, 0, 0], .065*r, 'dark', n=10)
     def bogie(c, o, X, s, d, w, g):
+        nm = o.name[4:]
         ax = d/2; n = w//2; sp = d*1.13; k_ = d/1.14
         if n > 1: tube(o, (X, s-(n-1)/2*sp-.12, ax), (X, s+(n-1)/2*sp+.12, ax), .12*k_, 'strut')
         for i in range(n):
             y = s+(i-(n-1)/2)*sp; tube(o, (X-g, y, ax), (X+g, y, ax), .075*k_, 'strut')
-            for k in (-1, 1): c.wheel(o, X+k*g, y, ax, d, .35*d, k); lathe(o, [(-k*.21*k_, .30*k_), (-k*.30*k_, .28*k_), (-k*.30*k_, .1)], (X+k*g, y, ax), 'metal', 24, 'x')
+            wo = c.o(f'wheel{nm}{i}', (X, y, ax))
+            for k in (-1, 1): c.wheel(wo, X+k*g, y, ax, d, .35*d, k); lathe(o, [(-k*.21*k_, .30*k_), (-k*.30*k_, .28*k_), (-k*.30*k_, .1)], (X+k*g, y, ax), 'metal', 24, 'x')
     def gear(c):
         kn = c.P['ng']['d']/.76; kg = c.P['mg']['d']/1.14*(1.35 if c.P['mg'].get('w', 2) > 2 else 1)
         P = c.P; N, M = P['ng'], P['mg']; top = float(c.fus(N['s'], math.pi)[2])+.30; o = c.o('gearNose', (0, N['s'], top)); ax = N['d']/2; s = N['s']
-        tube(o, (0, s, top), (0, s, ax+.62), .095*kn, 'strut'); tube(o, (0, s, ax+.66), (0, s, ax+.58), .115*kn, 'strut'); tube(o, (0, s, ax+.62), (0, s, ax), .06*kn, 'chrome'); tube(o, (-.30*kn, s, ax), (.30*kn, s, ax), .055*kn, 'strut')
-        for m in (-1, 1): c.wheel(o, m*.215*kn, s, ax, N['d'], .225*kn, m)
-        for a, b in (((0, s+.10, ax+.70), (0, s+.30, ax+.36)), ((0, s+.30, ax+.36), (0, s+.05, ax+.06))): tube(o, a, b, .028, 'strut', n=8)
-        tube(o, (0, s, ax+1.0), (0, s-.95, top-.02), .045*kn, 'strut', n=10); tube(o, (-.14, s-.02, ax+.86), (.14, s-.02, ax+.86), .05, 'strut', n=10)
+        tube(o, (0, s, top), (0, s, ax+.62), .095*kn, 'strut'); so = c.o('steerNose', (0, s, top)); wo = c.o('wheelNose', (0, s, ax)); tube(so, (0, s, ax+.66), (0, s, ax+.58), .115*kn, 'strut'); tube(so, (0, s, ax+.62), (0, s, ax), .06*kn, 'chrome'); tube(so, (-.30*kn, s, ax), (.30*kn, s, ax), .055*kn, 'strut')
+        for m in (-1, 1): c.wheel(wo, m*.215*kn, s, ax, N['d'], .225*kn, m)
+        for a, b in (((0, s+.10, ax+.70), (0, s+.30, ax+.36)), ((0, s+.30, ax+.36), (0, s+.05, ax+.06))): tube(so, a, b, .028, 'strut', n=8)
+        tube(o, (0, s, ax+1.0), (0, s-.95, top-.02), .045*kn, 'strut', n=10); tube(so, (-.14, s-.02, ax+.86), (.14, s-.02, ax+.86), .05, 'strut', n=10)
         for m in (-1, 1):
-            tube(o, (m*.20, s-.04, ax+1.02), (m*.20, s-.13, ax+1.02), .085, 'metal', .10, n=16); tube(o, (m*.20, s-.13, ax+1.02), (m*.20, s-.135, ax+1.02), .092, 'lamp', n=16); tube(o, (m*.07, s+.09, top-.1), (m*.05, s+.09, ax+.15), .011, 'hyd', n=6)
+            tube(so, (m*.20, s-.04, ax+1.02), (m*.20, s-.13, ax+1.02), .085, 'metal', .10, n=16); tube(so, (m*.20, s-.13, ax+1.02), (m*.20, s-.135, ax+1.02), .092, 'lamp', n=16); tube(o, (m*.07, s+.09, top-.1), (m*.05, s+.09, ax+.15), .011, 'hyd', n=6)
         W = .40*kn; zb = top-.30  # doors and the open bay
         for m in (-1, 1):
             for a, b, h in (((s-.12), s+.95, .40), (s-1.75, s-.2, .44)):

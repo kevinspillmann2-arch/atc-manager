@@ -9,7 +9,7 @@ function tex(n,o={}){return new Promise((res,rej)=>new THREE.TextureLoader().loa
 async function create(c){if(typeof DecompressionStream==='undefined')throw new Error('DecompressionStream fehlt');
  const st=c.status||(()=>{}),AN=c.renderer.capabilities.getMaxAnisotropy();st('Echter Flughafen wird geladen …');
  const J=await fetch(P+'flughafen.json').then(r=>{if(!r.ok)throw new Error('flughafen.json');return r.json()});
- const[gb,hb,tb,rb,tCore,tEnv,tNorth,tReg,tTree]=await Promise.all([unzip('gebaeude.gz'),unzip('gelaende.gz'),unzip('baeume.gz'),unzip('region.gz'),tex(c.big?'flughafen.webp':'flughafen_s.webp',{an:AN}),tex('umgebung.webp',{an:AN}),tex('nord.webp',{an:AN}),tex('region.webp',{an:4}),tex('baum.webp',{an:4})]);
+ const[rfb,eqb,gb,hb,tb,rb,tCore,tEnv,tNorth,tReg,tTree]=await Promise.all([unzip('daecher.gz'),unzip('dachaufbauten.gz'),unzip('gebaeude.gz'),unzip('gelaende.gz'),unzip('baeume.gz'),unzip('region.gz'),tex(c.big?'flughafen.webp':'flughafen_s.webp',{an:AN}),tex('umgebung.webp',{an:AN}),tex('nord.webp',{an:AN}),tex('region.webp',{an:4}),tex('baum.webp',{an:4})]);
  const group=new THREE.Group(),mesh=(g,m,cast,rec)=>{const o=new THREE.Mesh(g,m);o.castShadow=!!cast;o.receiveShadow=!!rec;group.add(o);return o};
  // photo ground: fine grain keeps the surface sharp when the camera is close
  const photo=(map,k=1)=>{const m=new THREE.MeshLambertMaterial({map});m.onBeforeCompile=s=>{s.uniforms.dm={value:c.noise};
@@ -31,24 +31,33 @@ async function create(c){if(typeof DecompressionStream==='undefined')throw new E
  // ---- buildings: Int16 columns x*8, y*16, z*8 per vertex, then one tint byte per triangle; sorted by class*2 + (0 roof, 1 wall)
  const nT=J.cls.reduce((a,b)=>a+b,0),nV=nT*3,ax=new Int16Array(gb,0,nV),ay=new Int16Array(gb,nV*2,nV),az=new Int16Array(gb,nV*4,nV),ti=new Uint8Array(gb,nV*6,nT);
  const env=window.ACGLB&&ACGLB.env&&ACGLB.env();
- const F={0:['f0',12,13.5],1:['f1',12,11.4],2:['f2',16,18],3:['f3',16,18],4:['f4',24,12,1],5:['f5',24,18],6:['f6',10,10],7:['f2',16,18],8:['f8',12,8.7]},TT={};
+ const F={0:['f0',12,13.5],1:['f1',12,11.4],2:['f2',16,18],3:['f3',16,18],4:['f4',24,12,1],5:['f5',24,18],6:['f6',10,10],7:['f2',16,18],8:['f8',12,8.7],9:['f5',24,18]},TT={};
  await Promise.all([...new Set(Object.values(F).map(f=>f[0]))].map(async k=>{const o={wrap:1,clampV:k==='f4'};TT[k]=await Promise.all([tex(k+'.webp',o),tex(k+'_g.webp',{...o,data:1})])}));
  const PLASTER=[[1,1,1],[1,.97,.88],[.96,.93,.84],[.93,.94,.95],[1,.92,.78],[.9,.88,.84],[.98,.88,.8],[.86,.9,.92]].map(q=>new THREE.Color(...q));
- // the tower cab is a separate group: it is hidden while the camera looks out of it
- const cab=new THREE.Group();group.add(cab);group.userData.cab=cab;const isCab=t=>{const v=t*3;return Math.hypot(ax[v]/8-739.8,az[v]/8-473.5)<17&&Math.min(ay[v],ay[v+1],ay[v+2])/16>29};
- const roofs=[[],[],[]];let t0=0;
- J.cls.forEach((n,k)=>{const s=t0;t0+=n;if(!n)return;
-  if(!(k&1)){for(let t=s;t<s+n;t++){const v=t*3,x=(ax[v]+ax[v+1]+ax[v+2])/24,z=(az[v]+az[v+1]+az[v+2])/24;roofs[isCab(t)?2:inn([-695,-1145,1995,1545],x,z)?0:1].push(t)}return}
-  const all=[],top=[];for(let t=s;t<s+n;t++)(isCab(t)?top:all).push(t);for(const Q of[all,top]){if(!Q.length)continue;const n=Q.length,f=F[k>>1],N=n*3,p=new Float32Array(N*3),nn=new Float32Array(N*3),u=new Float32Array(N*2),col=new Float32Array(N*3),house=(k>>1)===8;
+ // split into 500 m tiles so that the parts out of view (or out of the shadow area) are skipped
+ const tiles=(n,X,Z,s0=0)=>{const m=new Map();for(let t=0;t<n;t++){const v=(s0+t)*3,k=Math.floor((X[v]+X[v+1]+X[v+2])/24/500)*1000+Math.floor((Z[v]+Z[v+1]+Z[v+2])/24/500);let a=m.get(k);if(!a)m.set(k,a=[]);a.push(s0+t)}return[...m.values()]};
+ let t0=0;
+ J.cls.forEach((n0,k)=>{const s=t0;t0+=n0;if(!n0)return;const f=F[k>>1],[tm,tr]=TT[f[0]],house=(k>>1)===8,mat=new THREE.MeshStandardMaterial({map:tm,roughnessMap:tr,metalnessMap:tr,roughness:1,metalness:.62,envMap:env||null,envMapIntensity:.9,vertexColors:true,side:THREE.DoubleSide});
+  for(const Q of tiles(n0,ax,az,s)){const n=Q.length,N=n*3,p=new Float32Array(N*3),nn=new Float32Array(N*3),u=new Float32Array(N*2),col=new Float32Array(N*3);
   for(let t=0;t<n;t++){const v=Q[t]*3,q=t*3;const A=[ax[v]/8,ay[v]/16,az[v]/8],B=[ax[v+1]/8,ay[v+1]/16,az[v+1]/8],C=[ax[v+2]/8,ay[v+2]/16,az[v+2]/8];
    let x=(B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]),y=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]),z=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;
    const h=Math.hypot(x,z)||1,tx=z/h,tz=-x/h,b=ti[Q[t]],c3=house?PLASTER[b%8]:null,g=house?.9+.1*((b>>3)%8)/7:.93+.07*(b%16)/15;
    [A,B,C].forEach((V,i)=>{const o=(q+i)*3;p[o]=V[0];p[o+1]=V[1];p[o+2]=V[2];nn[o]=x;nn[o+1]=y;nn[o+2]=z;u[(q+i)*2]=(V[0]*tx+V[2]*tz)/f[1];u[(q+i)*2+1]=V[1]/f[2];col[o]=(c3?c3.r:1)*g;col[o+1]=(c3?c3.g:1)*g;col[o+2]=(c3?c3.b:1)*g})}
-  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(p,3));G.setAttribute('normal',new THREE.BufferAttribute(nn,3));G.setAttribute('uv',new THREE.BufferAttribute(u,2));G.setAttribute('color',new THREE.BufferAttribute(col,3));
-  const[m,r]=TT[f[0]];const o=mesh(G,new THREE.MeshStandardMaterial({map:m,roughnessMap:r,metalnessMap:r,roughness:1,metalness:.62,envMap:env||null,envMapIntensity:.9,vertexColors:true,side:THREE.DoubleSide}),1,1);if(Q===top)cab.add(o)}});
- // roofs carry their own aerial image
- roofs.forEach((L,w)=>{const n=L.length*3,p=new Float32Array(n*3),u=new Float32Array(n*2);let o=0;for(const t of L)for(let i=0;i<3;i++){const v=t*3+i,x=ax[v]/8,z=az[v]/8;p[o*3]=x;p[o*3+1]=ay[v]/16;p[o*3+2]=z;const q=w===1?uE(x,z):uC(x,z);u[o*2]=q[0];u[o*2+1]=q[1];o++}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('uv',new THREE.BufferAttribute(u,2));g.computeVertexNormals();const m=photo(w===1?tEnv:tCore);m.side=THREE.DoubleSide;const O=mesh(g,m,1,1);if(w===2)cab.add(O)});
+  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(p,3));G.setAttribute('normal',new THREE.BufferAttribute(nn,3));G.setAttribute('uv',new THREE.BufferAttribute(u,2));G.setAttribute('color',new THREE.BufferAttribute(col,3));mesh(G,mat,1,1)}});
+ // ---- roofs: gravel, green roof, membrane, bitumen, metal, clay tiles, solar field; [texture metres along, across]
+ {const n=J.roof.reduce((a,b)=>a+b,0),N=n*3,rx=new Int16Array(rfb,0,N),ry=new Int16Array(rfb,N*2,N),rz=new Int16Array(rfb,N*4,N),an=new Uint8Array(rfb,N*6,n),cc=new Uint8Array(rfb,N*6+n,n*3),SZ=[[4.2,4.2],[6.5,6.5],[8,16],[6,10],[4.8,4.8],[4.8,5.4],[7,7]];
+  const RT=await Promise.all(SZ.map((_,i)=>Promise.all([tex('r'+i+'.webp',{wrap:1,an:AN}),tex('r'+i+'_g.webp',{wrap:1,data:1})])));let s=0;
+  J.roof.forEach((m,k)=>{const s0=s;s+=m;if(!m)return;const[tm,tr]=RT[k],[su,sv]=SZ[k];
+   const mat=new THREE.MeshStandardMaterial({map:tm,roughnessMap:tr,metalnessMap:tr,roughness:1,metalness:1,envMap:env||null,envMapIntensity:.55,vertexColors:true,side:THREE.DoubleSide});
+   // large soft stains break up the repetition
+   mat.onBeforeCompile=q=>{q.uniforms.dm={value:c.noise};q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <fog_vertex>','#include <fog_vertex>\nvW=(modelMatrix*vec4(position,1.0)).xz;');q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;uniform sampler2D dm;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=0.80+0.22*texture2D(dm,vW/57.0).g+0.18*texture2D(dm,vW/23.0).b;')};mat.customProgramCacheKey=()=>'roof';
+   for(const Q of tiles(m,rx,rz,s0)){const L=Q.length*3,p=new Float32Array(L*3),nn=new Float32Array(L*3),u=new Float32Array(L*2),col=new Float32Array(L*3),K=new THREE.Color();
+    Q.forEach((t,w)=>{const P=[0,1,2].map(i=>[rx[t*3+i]/8,ry[t*3+i]/16,rz[t*3+i]/8]),[A,B,C]=P;let x=(B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]),y=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]),z=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;if(y<0){x=-x;y=-y;z=-z}
+     // pitched roofs: texture runs down the slope; flat roofs: along the building
+     let ux,uz;const h=Math.hypot(x,z);if(h>.05){ux=z/h;uz=-x/h}else{const a=an[t]/250*Math.PI/2;ux=Math.cos(a);uz=-Math.sin(a)}const vx=-uz,vz=ux,st=1/Math.max(.35,y);
+     K.setRGB(cc[t*3]/147,cc[t*3+1]/150,cc[t*3+2]/160);P.forEach((V,i)=>{const o=(w*3+i)*3;p[o]=V[0];p[o+1]=V[1];p[o+2]=V[2];nn[o]=x;nn[o+1]=y;nn[o+2]=z;u[(w*3+i)*2]=(V[0]*ux+V[2]*uz)/su;u[(w*3+i)*2+1]=(V[0]*vx+V[2]*vz)*st/sv;col[o]=K.r;col[o+1]=K.g;col[o+2]=K.b})});
+    const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(p,3));G.setAttribute('normal',new THREE.BufferAttribute(nn,3));G.setAttribute('uv',new THREE.BufferAttribute(u,2));G.setAttribute('color',new THREE.BufferAttribute(col,3));mesh(G,mat,1,1)}})}
+ {const q=new Int16Array(eqb),m=q.length/4,KN=['dach_klima','dach_licht','dach_rohr','dach_kanal'];let i=0;const L=group.userData.equip=[];J.equip.forEach((e,k)=>{for(let w=0;w<e;w++,i++)L.push([KN[k],q[i]/8,q[m+i]/16,q[2*m+i]/8,q[3*m+i]/1000])})}
  // ---- trees: two crossed cards, instanced
  {const n=J.trees,A=new Int16Array(tb),sets=[[],[]];for(let i=0;i<n;i++)if(c.big||i%5<2)sets[A[n*3+i]<0?1:0].push(i);
   sets.forEach((S,w)=>{if(!S.length)return;const p=[],u=[],N=[],ix=[],W=w?.23:.44;for(let k=0;k<2;k++){const c0=k?0:W,s0=k?W:0,b=p.length/3;p.push(-c0,0,-s0,c0,0,s0,c0,1,s0,-c0,1,-s0);const a=w?.5:0;u.push(a+.004,0,a+.496,0,a+.496,1,a+.004,1);for(let i=0;i<4;i++)N.push(0,1,0);ix.push(b,b+1,b+2,b,b+2,b+3)}

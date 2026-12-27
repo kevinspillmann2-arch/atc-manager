@@ -3,10 +3,10 @@
 (function(){
 'use strict';
 const TYPES=['BCS1','BCS3','A319','A320','A20N','A321','A21N','B738','E190','E195','E295','CRJ9','B763','A333','A343','A359','B77W','B789','A388'],BUSY={},SRC={},CACHE={};let env=null;
-const MOVING=/^(gear|flap|spoiler|bay)/;
+const MOVING=/^(gear|steer|wheel|flap|spoiler|bay)/,OWN=new Set(['body','wing','tail','engine','winglet','glass']),FAR={};// materials with a draw call of their own, all others are merged with vertex colours
 // only the types that are needed are fetched
 async function load(types){const L=new THREE.GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);
- await Promise.all([...new Set(types)].filter(t=>TYPES.includes(t)&&!SRC[t]).map(async t=>{try{const g=await L.loadAsync('models/'+t+'.glb');g.scene.updateMatrixWorld(true);SRC[t]=g.scene}catch(e){console.warn('Modell '+t+' nicht geladen, einfache Version wird benutzt',e)}}))}
+ await Promise.all([...new Set(types)].filter(t=>TYPES.includes(t)&&!SRC[t]).map(async t=>{try{const[g,f]=await Promise.all([L.loadAsync('models/'+t+'.glb'),L.loadAsync('models/'+t+'_f.glb').catch(()=>null)]);g.scene.updateMatrixWorld(true);if(f){f.scene.updateMatrixWorld(true);FAR[t]=f.scene}SRC[t]=g.scene}catch(e){console.warn('Modell '+t+' nicht geladen, einfache Version wird benutzt',e)}}))}
 /** fetch a type that turned up later; cb runs once when it is ready */
 function want(t,cb){if(!TYPES.includes(t)||BUSY[t])return;BUSY[t]=1;load([t]).then(()=>{if(SRC[t]){BUSY[t]=0;cb()}})}// a failed type stays on the simple model
 // small sky/ground environment so that paint, glass and metal have something to reflect
@@ -14,7 +14,7 @@ function setup(renderer){const s=new THREE.Scene(),g=new THREE.SphereGeometry(50
  const top=C(0x5f93d2,.95),hor=C(0xe4edf3,1.15),gr=C(0x7d8076,.42),q=new THREE.Color();
  for(let i=0;i<p.count;i++){const y=p.getY(i)/50;y>=0?q.copy(hor).lerp(top,Math.min(1,y*1.7)):q.copy(hor).lerp(gr,Math.min(1,-y*9));c.push(q.r,q.g,q.b)}
  g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));s.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide})));
- const pm=new THREE.PMREMGenerator(renderer);env=pm.fromScene(s,.01).texture;pm.dispose();for(const k in CACHE)delete CACHE[k]}
+ const pm=new THREE.PMREMGenerator(renderer);env=pm.fromScene(s,.01).texture;pm.dispose();for(const k in CACHE)delete CACHE[k];mix=null}
 // compressed files store integers: back to floats
 const DN=new Map([[Int8Array,127],[Uint8Array,255],[Int16Array,32767],[Uint16Array,65535]]);
 function floats(a){const n=a.count,k=a.itemSize,o=new Float32Array(n*k),src=a.isInterleavedBufferAttribute?a.data.array:a.array,st=a.isInterleavedBufferAttribute?a.data.stride:k,of=a.isInterleavedBufferAttribute?a.offset:0,d=a.normalized?DN.get(src.constructor)||1:1;for(let i=0;i<n;i++)for(let j=0;j<k;j++)o[i*k+j]=src[i*st+of+j]/d;return new THREE.BufferAttribute(o,k)}
@@ -35,21 +35,26 @@ function materials(src,liv){const M={};const white=liv.body||0xf3f5f7,tail=liv.t
  if((liv.belly||liv.line)&&M.body.map){const base=M.body.map;M.body.color.setHex(0xffffff);M.body.map=canvasTex(base.image.width,base.image.height,(x,w,h)=>{x.drawImage(base.image,0,0,w,h);x.globalCompositeOperation='multiply';const bar=(a0,a1,u0,u1,c)=>{x.fillStyle=css(c);const v0=(180-a1)/360*h,v1=(180-a0)/360*h;x.fillRect(u0*w,v0,(u1-u0)*w,v1-v0);x.fillRect(u0*w,h-v1,(u1-u0)*w,v1-v0)};
    x.fillStyle=css(white);x.fillRect(0,0,w,h);if(liv.belly)bar(118,180,.055,1,liv.belly);if(liv.line)bar(97,104,.1,.82,liv.line)},base)}
  return M}
-function group(parts,M){const G=new THREE.Group();for(const[name,list]of Object.entries(parts)){const m=new THREE.Mesh(merged(list),M[name]);m.castShadow=m.receiveShadow=true;G.add(m)}return G}
-function prepare(type,liv,key){const k=type+key;if(CACHE[k])return CACHE[k];const src=SRC[type],M=materials(src,liv),st={},all={},mv=[];
- const add=(o,name,m)=>{(o[name]=o[name]||[]).push(m)};
- for(const node of src.children[0].children){const own={};let any=false;
-  node.traverse(o=>{if(!o.isMesh)return;const n=o.material.name;add(all,n,[o.geometry,o.matrixWorld]);any=true;
-   if(MOVING.test(node.name))add(own,n,[o.geometry,new THREE.Matrix4().copy(node.matrixWorld).invert().multiply(o.matrixWorld)]);else add(st,n,[o.geometry,o.matrixWorld])});
-  if(any&&MOVING.test(node.name))mv.push({name:node.name,pos:node.getWorldPosition(new THREE.Vector3()),axis:node.userData.axis&&new THREE.Vector3(...node.userData.axis),geo:group(own,M)})}
- const CK=(parts)=>{const g=group(parts,M);const t=g.children.find(m=>m.material===M.tail);if(t){const P=t.geometry.attributes.position,U=t.geometry.attributes.uv;t.geometry.computeBoundingBox();const b=t.geometry.boundingBox;for(let i=0;i<P.count;i++)U.setXY(i,.5,(P.getY(i)-b.min.y)/(b.max.y-b.min.y))}return g};
- return CACHE[k]={get parked(){return this._p||(this._p=CK(all))},get active(){return this._a||(this._a=CK(st))},moving:mv}}
-/** parked: one rigid group; active: rigid airframe + hinged gears, flaps and spoilers */
-function make(type,liv,key,active){if(!SRC[type]||!env)return null;const p=prepare(type,liv,key);if(!active)return{mesh:p.parked.clone()};
- const out={mesh:p.active.clone(),gears:[],flaps:[],spoils:[],bay:null};
- for(const m of p.moving){const G=m.geo.clone();G.position.copy(m.pos);if(m.name==='bay'){out.bay=G;continue}
-  if(m.name.startsWith('gear')){const nose=m.name==='gearNose';out.gears.push({G,axis:nose||/^gear(Body|Centre)/.test(m.name)?'x':'z',dir:nose?1:/^gear(Body|Centre)/.test(m.name)?-1:m.name.endsWith('L')?1:-1})}
-  else (m.name.startsWith('flap')?out.flaps:out.spoils).push({G,axis:m.axis})}
+const GEO={};let mix=null;const own=n=>OWN.has(n)?n:n==='cabin'?'glass':'mix';
+// geometry is shared by all airlines: {static, all, moving} with one entry per draw call
+function geos(src,type){const st={},all={},mv={},put=(o,k,e)=>(o[k]=o[k]||[]).push(e);
+ for(const node of src.children[0].children){const inv=new THREE.Matrix4().copy(node.matrixWorld).invert(),m=MOVING.test(node.name);node.traverse(o=>{if(!o.isMesh)return;const k=own(o.material.name),e=[o.geometry,o.matrixWorld,o.material];put(all,k,e);if(m){const v=mv[node.name]=mv[node.name]||{node,parts:{}};put(v.parts,k,[o.geometry,new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld),o.material])}else put(st,k,e)})}
+ const build=o=>{const r={};for(const k in o){const L=o[k],g=merged(L);if(k==='mix'){const n=g.attributes.position.count,c=new Float32Array(n*3),q=new Float32Array(n*2);let i=0;for(const[g0,,m]of L){const e=i+(g0.index?g0.index.count:g0.attributes.position.count);for(;i<e;i++){c[i*3]=m.color.r;c[i*3+1]=m.color.g;c[i*3+2]=m.color.b;q[i*2]=m.roughness;q[i*2+1]=m.metalness}}g.setAttribute('color',new THREE.BufferAttribute(c,3));g.setAttribute('rm',new THREE.BufferAttribute(q,2))}
+   if(k==='tail'){const P=g.attributes.position,U=g.attributes.uv;g.computeBoundingBox();const b=g.boundingBox;for(let i=0;i<P.count;i++)U.setXY(i,.5,(P.getY(i)-b.min.y)/(b.max.y-b.min.y))}r[k]=g}return r};
+ return{st:build(st),all:build(all),mv:Object.values(mv).map(v=>({name:v.node.name,pos:v.node.getWorldPosition(new THREE.Vector3()),axis:v.node.userData.axis&&new THREE.Vector3(...v.node.userData.axis),geo:build(v.parts)}))}}
+const SHADOW=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
+function kit(type){if(GEO[type])return GEO[type];const n=geos(SRC[type],type),f=FAR[type]?geos(FAR[type],type):n;const one=o=>{const L=Object.values(o).map(g=>[g,new THREE.Matrix4()]);return merged(L)};return GEO[type]={n,f,shadow:one(f.all)}}
+function group(geo,M){const G=new THREE.Group();for(const k in geo){const m=new THREE.Mesh(geo[k],k==='mix'?mix:M[k]);m.receiveShadow=true;G.add(m)}return G}
+/** parked: rigid near and far model; active: rigid airframe plus gears, steering, wheels, flaps and spoilers. A light copy casts the shadow. */
+function make(type,liv,key,active){if(!SRC[type]||!env||!window.Boden3D)return null;if(!mix)mix=Boden3D.pbr(env);const k=type+key,M=CACHE[k]||(CACHE[k]=materials(SRC[type],liv)),q=kit(type);const shadow=new THREE.Mesh(q.shadow,SHADOW);shadow.castShadow=true;
+ if(!active)return{mesh:group(q.n.all,M),far:group(q.f.all,M),shadow};
+ const out={mesh:group(q.n.st,M),far:group(q.f.st,M),shadow,gears:[],flaps:[],spoils:[],wheels:[],steer:null,bay:null},by={};
+ for(const m of q.n.mv){const G=group(m.geo,M),n=m.name;G.position.copy(m.pos);by[n]={G,pos:m.pos};if(n==='bay')out.bay=G;
+  else if(n.startsWith('gear')){const nose=n==='gearNose',c=/^gear(Body|Centre)/.test(n);out.gears.push({G,axis:nose||c?'x':'z',dir:nose?1:c?-1:n.endsWith('L')?1:-1})}
+  else if(n.startsWith('flap')||n.startsWith('spoiler'))(n[0]==='f'?out.flaps:out.spoils).push({G,axis:m.axis})}
+ const hang=(c,p)=>{const C=by[c],P=by[p];if(!C||!P)return;C.G.position.copy(C.pos).sub(P.pos);P.G.add(C.G)};
+ hang('steerNose','gearNose');if(by.steerNose)out.steer=by.steerNose.G;
+ for(const n in by)if(n.startsWith('wheel')){hang(n,n==='wheelNose'?'steerNose':'gear'+n.slice(5).replace(/\d+$/,''));out.wheels.push({G:by[n].G,r:by[n].pos.y})}
  return out}
 window.ACGLB={env:()=>env,load,want,setup,make,has:t=>!!SRC[t]};
 })();
