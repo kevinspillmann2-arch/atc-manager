@@ -258,7 +258,7 @@ window.View3D={create(api,host){
   const g=merge(list);CACHE[k]={geo:g,parts:p};return CACHE[k]}
  const AC3=new Map();
  function makeSprite(color,size){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);return s}
- function build3(a){const liv=livFor(a),col=liv.tail;const glb=window.ACGLB&&ACGLB.make(a.type,liv,a.al.c,a.act);if(glb)return build3glb(a,liv,glb);const hi=staticGeo(a.type,liv,!a.act,false,a.al.c),lo=staticGeo(a.type,liv,true,true,a.al.c);const p=hi.parts,I=p.info;
+ function build3(a){const liv=livFor(a),col=liv.tail;const glb=window.ACGLB&&ACGLB.make(a.type,liv,a.al.c,a.act);if(glb)return build3glb(a,liv,glb);if(window.ACGLB)ACGLB.want(a.type,()=>{if(alive)for(const[b,o]of[...AC3])if(b.type===a.type){scene.remove(o.root);AC3.delete(b)}});const hi=staticGeo(a.type,liv,!a.act,false,a.al.c),lo=staticGeo(a.type,liv,true,true,a.al.c);const p=hi.parts,I=p.info;
   const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);
   let mesh;
   if(a.act){mesh=new THREE.Mesh(hi.geo,acMat);mesh.castShadow=true;mesh.receiveShadow=true;body.add(mesh);const ml=new THREE.Mesh(staticGeo(a.type,liv,false,true,a.al.c).geo,acMat);ml.castShadow=true;ml.visible=false;body.add(ml);mesh.userData.lo=ml}

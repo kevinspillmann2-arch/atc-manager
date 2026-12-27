@@ -1,4 +1,5 @@
-"""Builds detailed Airbus A320 / Boeing 737-800 models with Blender (pip install bpy numpy scipy pillow).
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__)))
+"""Builds detailed airliner models with Blender (pip install bpy numpy scipy pillow).
 
   python aircraft.py A320 OUTDIR   ->  OUTDIR/A320.blend, OUTDIR/A320.glb
 
@@ -51,11 +52,13 @@ SPEC = {
 # A320neo: same airframe, larger LEAP-1A engines with 18 wide fan blades
 SPEC['A20N'] = dict(SPEC['A320'], eng=dict(x=5.75, s=11.35, d=2.53, z=1.76, k='n', n=18))
 
+import fleet; fleet.add_all(SPEC)
+
 # ---------------------------------------------------------------- materials
 MATS = {  # base colour (linear-ish sRGB), metallic, roughness, clearcoat
  'body':((.86,.87,.88),0,.28,.6),'tail':((.62,.02,.05),0,.28,.35),'engine':((.86,.87,.88),0,.28,.6),'winglet':((.62,.02,.05),0,.26,.7),
  'wing':((.50,.53,.56),.0,.42,0),'slat':((.62,.64,.66),.85,.36,0),'lip':((.82,.83,.85),1,.16,0),'metal':((.42,.41,.40),1,.38,0),'hot':((.20,.185,.17),1,.45,0),
- 'glass':((.012,.016,.021),0,.05,0),'cabin':((.02,.025,.032),0,.08,0),'seal':((.10,.105,.11),0,.5,0),'frame':((.55,.57,.59),.3,.4,0),'dark':((.018,.019,.021),0,.8,0),
+ 'glass':((.012,.016,.021),0,.05,0),'cabin':((.02,.025,.032),0,.08,0),'seal':((.10,.105,.11),0,.5,0),'frame':((.55,.57,.59),.3,.4,0),'mask':((.012,.013,.015),0,.12,0),'dark':((.018,.019,.021),0,.8,0),
  'liner':((.30,.31,.33),.2,.55,0),'fan':((.085,.09,.10),.9,.30,0),'white':((.85,.85,.85),0,.35,0),'tyre':((.022,.022,.024),0,.82,0),'hub':((.60,.61,.62),.7,.38,0),
  'strut':((.60,.62,.63),.2,.42,0),'chrome':((.88,.88,.9),1,.08,0),'hyd':((.05,.05,.055),0,.5,0),'red':((.7,.01,.01),0,.2,0),'green':((.0,.45,.1),0,.2,0),'lamp':((.95,.95,.92),0,.08,0)}
 
@@ -67,10 +70,10 @@ def material(name, tex=None, nrm=None):
     b.inputs['Base Color'].default_value = (*col, 1); b.inputs['Metallic'].default_value = met; b.inputs['Roughness'].default_value = rough
     b.inputs['Coat Weight'].default_value = coat; b.inputs['Coat Roughness'].default_value = .06
     if tex:
-        t = nt.nodes.new('ShaderNodeTexImage'); t.image = tex; nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = tex; t.extension = 'EXTEND'; nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
     if nrm:
         nrm.colorspace_settings.name = 'Non-Color'
-        t = nt.nodes.new('ShaderNodeTexImage'); t.image = nrm; k = nt.nodes.new('ShaderNodeNormalMap'); k.inputs['Strength'].default_value = .7
+        t = nt.nodes.new('ShaderNodeTexImage'); t.image = nrm; t.extension = 'EXTEND'; k = nt.nodes.new('ShaderNodeNormalMap'); k.inputs['Strength'].default_value = .7
         nt.links.new(t.outputs['Color'], k.inputs['Color']); nt.links.new(k.outputs['Normal'], b.inputs['Normal'])
     m.use_backface_culling = False
     return m
@@ -133,21 +136,21 @@ def lathe(o, prof, c, mat, n=48, axis='s', shape=None, close=False):
 # ---------------------------------------------------------------- airframe
 class Craft:
     def __init__(c, name):
-        c.P = P = SPEC[name]; c.name = name; c.objs = []; c.R = 2.0
+        c.P = P = SPEC[name]; c.name = name; c.objs = []; c.R = P['tail'][0][1]; c.k = c.R/2.05; c.nl = P['nose'][-1][0]
         pts = np.array(P['nose']+P['tail']); s = np.concatenate([[0], pts[:, 0]]); u = np.sqrt(s)
         nn = len(P['nose']); mid = s[nn]  # constant section between nose and tail
         def prof(k, tip):
             y = np.concatenate([[tip], pts[:, k]]); a = PchipInterpolator(u[:nn+1], y[:nn+1]); b = CubicSpline(s[nn+1:], y[nn+1:], bc_type=((1, 0), (2, 0)))
             return lambda q: np.where(q <= mid, a(np.sqrt(np.clip(q, 0, mid))), np.where(q >= s[nn+1], b(np.clip(q, s[nn+1], P['Lf'])), y[nn]))
         c.top, c.bot, c.hw = prof(1, P['tip']), prof(2, P['tip']), prof(3, 0)
-        F = P['fair']; ang = np.linspace(0, math.pi, 721); dx, dz = np.sin(ang), np.cos(ang); lo, hi = np.zeros(721), np.full(721, 5.)
+        F = P['fair']; ang = np.linspace(0, math.pi, 721); dx, dz = np.sin(ang), np.cos(ang); lo, hi = np.zeros(721), np.full(721, 3*c.R)
         for _ in range(40):
             m = (lo+hi)/2; ins = np.abs(m*dx/F['hw'])**F['n']+np.abs((m*dz-F['z'])/F['hh'])**F['n'] < 1; lo = np.where(ins, m, lo); hi = np.where(ins, hi, m)
         c.fr = lambda a: np.interp(np.abs(a), ang, lo)
     def o(c, name, pivot=(0, 0, 0)): x = Obj(name, pivot); c.objs.append(x); return x
     def fus(c, s, th, off=0.):
         """fuselage surface; th from the crown, positive to the right"""
-        s, th = np.broadcast_arrays(np.asarray(s, float), np.asarray(th, float)); T, B, W = c.top(s), c.bot(s), c.hw(s); cy = np.where(s < 8, (T+B)/2*(1-smooth(3, 7, s))+(T+B)/2*smooth(3, 7, s), (T+B)/2)
+        s, th = np.broadcast_arrays(np.asarray(s, float), np.asarray(th, float)); T, B, W = c.top(s), c.bot(s), c.hw(s); cy = (T+B)/2
         x, z = W*np.sin(th), cy+(T-B)/2*np.cos(th); F = c.P['fair']; e = smooth(F['s'][0], F['s'][1], s)*(1-smooth(F['s'][2], F['s'][3], s))
         r = np.hypot(x, z)+1e-9; a = np.arctan2(np.abs(x), z); g = c.fr(a)-r; k = .05; add = e*np.where(np.cos(a) < .25, np.where(g > -.3, k*np.logaddexp(0, g/k), 0), 0)
         q = 1+(add+off)/r if np.any(e) else 1+off/r; nx, nz = np.sin(th)*(T-B)/2, np.cos(th)*W; nl = np.hypot(nx, nz)+1e-9
@@ -175,7 +178,7 @@ class Craft:
 
     def fuselage(c):
         P = c.P; o = c.o('body'); Lf = P['Lf']; F = P['fair']['s']
-        S = np.unique(np.concatenate([np.linspace(0, 1, 26)**2*2.8, np.linspace(1.15, 3.6, 62), np.linspace(2.8, 7, 24), np.linspace(7, F[0], 5), np.linspace(F[0], F[1], 12), np.linspace(F[1], F[2], 8), np.linspace(F[2], F[3], 14), np.linspace(F[3], Lf, 28)])); S[0] = 0
+        S = np.unique(np.concatenate([np.linspace(0, 1, 26)**2*2.8, np.linspace(1.15, 3.6, 62), np.linspace(2.8, c.nl, 26), np.linspace(c.nl, F[0], 5), np.linspace(F[0], F[1], 12), np.linspace(F[1], F[2], 8), np.linspace(F[2], F[3], 14), np.linspace(F[3], Lf, 28)])); S[0] = 0
         n = 80; th = np.linspace(-math.pi, math.pi, n+1); V = c.fus(S[:, None], th[None]).reshape(-1, 3)
         uv = np.stack(np.broadcast_arrays(S[:, None]/Lf, (th[None]+math.pi)/2/math.pi), -1).reshape(-1, 2)
         o.add(V, grid(len(S), n+1), 'body', uv, outward=lambda p: np.array([p[0], -.3 if p[1] < 1 else 0, p[2]-P['Hc']]))
@@ -186,22 +189,25 @@ class Craft:
         def blade(s, top, h=.34, l=.34):
             z = P['Hc']+(c.top(s) if top else c.fus(s, math.pi)[2]-P['Hc']); d = 1 if top else -1; t = np.linspace(0, 2*math.pi, 12, endpoint=False)
             loft(o, [np.stack([np.sin(t)*.028*(1-.5*k), s+k*.16+np.cos(t)*l/2*(1-.35*k), np.full(12, z-d*.03+d*h*k)], 1) for k in (0, .5, 1)], 'white', False, True)
-        for s, t in ((8.6, 1), (13.4, 1), (9.7, 0), (25.4, 0)): blade(s, t)
-        s0 = np.linspace(19.2, 21.6, 14); t = np.linspace(-1, 1, 11)  # satcom / wifi fairing on the crown
+        fr_ = P['L']/37.57
+        for s, t in ((8.6, 1), (13.4, 1), (9.7, 0), (25.4, 0)): blade(s*fr_, t)
+        s0 = np.linspace(19.2*fr_, 19.2*fr_+2.4*c.k, 14); t = np.linspace(-1, 1, 11)  # satcom / wifi fairing on the crown
         R = [[(x*.42*math.sin(math.pi*min(1, (i+.02)/13)**.8)**.6, s, float(P['Hc']+c.top(s))-.10+(.27*(1-abs(x)**2.6))*math.sin(math.pi*min(.999, (i+.05)/13.1)**.75)**.6) for x in t] for i, s in enumerate(s0)]
-        o.add(np.array(R).reshape(-1, 3), grid(14, 11), 'body', np.full((154, 2), (.45, .5)), outward=(0, 0, 1))
+        o.add(np.array(R).reshape(-1, 3), grid(14, 11), 'body', np.full((154, 2), (.45, .5)), outward=(0, 0, 1)) if c.R > 1.4 else None
         for x in (-1, 1):
             for s, z in ((2.15, -.35), (2.35, -.62), (3.1, -.45)):
+                z += min(0, P['tip']+.5)*.8
                 p = c.fus(s, x*c.th_at(s, z)); q = p+[x*.12, 0, 0]; tube(o, p, q, .018, 'metal', n=8); tube(o, q+[0, .05, 0], q+[0, -.2, 0], .014, 'metal', .009, n=8)
-            t = c.th_at(np.array([2.6]), -.2)[0]
-        for z, s in ((c.top(15.5)+.02, 15.5), (c.fus(16.5, math.pi)[2]-P['Hc']-.02, 16.5)):
+        for z, s in ((c.top(15.5*fr_)+.02, 15.5*fr_), (c.fus(16.5*fr_, math.pi)[2]-P['Hc']-.02, 16.5*fr_)):
             d = 1 if z > 0 else -1; lathe_v(o, [(0, .10), (.06, .095), (.11, .06), (.125, .004)], (0, s, P['Hc']+float(z)-.02*d), 'red', d)
 
     def windows(c, o):
         P = c.P; W = P['win']; t = np.linspace(0, 2*math.pi, 20, endpoint=False); se = lambda w, h, n=3.4: np.stack([np.sign(np.cos(t))*np.abs(np.cos(t))**(2/n)*w/2, np.sign(np.sin(t))*np.abs(np.sin(t))**(2/n)*h/2], 1)
-        skip = [(d[0], d[1]/2+.19) for d in P['doors']]
-        n = int((W['b']-W['a'])/W['p'])+1; ss = [W['a']+i*W['p'] for i in range(n)]; ss = [s for i, s in enumerate(ss) if i not in W.get('miss', ()) and all(abs(s-a) > b for a, b in skip)]
-        allw = [(s, W['z'], W['w'], W['h']) for s in ss]+[(d[0], d[3]+.36, .15, .22) for d in P['doors']]
+        ss, allw = [], []
+        for W_ in W.get('rows') or [W]:
+            skip = [(d[0], d[1]/2+.19) for d in P['doors'] if abs(d[3]-W_['z']) < 1]; n = int((W_['b']-W_['a'])/W['p'])+1
+            ss += [(W_['a']+i*W['p'], W_['z']) for i in range(n) if i not in W.get('miss', ()) and all(abs(W_['a']+i*W['p']-a) > b for a, b in skip)]
+        allw = [(s, z, W['w'], W['h']) for s, z in ss]+[(d[0], d[3]+.36, .15, .22) for d in P['doors']]
         for sg in (-1, 1):
             m = lambda q, off, sg=sg: c.fus(q[:, 0], sg*(c.th_at(q[:, 0], q[:, 1])), off)
             rnd_ = np.random.default_rng(11 if sg > 0 else 5)
@@ -222,12 +228,20 @@ class Craft:
             if ((q-q.mean(0))*nrm).sum() < 0: nrm = -nrm
             return q+nrm*d
         fr, s1, s2 = K['front'], K['s1'], K['s2']
+        if 'fs' in K:  # windscreen edge taken from the side view
+            a = K['fs']; xo = [float(c.fus(a[i], c.th_at(a[i], a[i+1]))[0]) for i in (0, 2)]; fr = [(.05, K['fi'][0]), (xo[0], a[1]), (xo[1], a[3]), (.05, K['fi'][1])]
+        if 'rel' in K:  # family template: place the side panes behind the windscreen edge, sheared to its rake
+            z0, hh = K['rel']; sb, st = (float(c.s_front(*fr[i])) for i in (1, 2)); pl = lambda Q: [(sb+d+f*(st-sb-K.get('shear', .59))*max(0, 1-d/1.3), z0+f*hh) for d, f in Q]
+            s1, s2 = pl(s1), s2 and pl(s2)
         for sg in (-1, 1):
             def mf(q, off, sg=sg):
                 x = np.maximum(q[:, 0], .004); s = c.s_front(x, q[:, 1]); T, B, Wd = c.top(s), c.bot(s), c.hw(s); th = np.arctan2(x/Wd, (q[:, 1]-(T+B)/2)/((T-B)/2)); return c.fus(s, sg*th, off)
             ms = lambda q, off, sg=sg: c.fus(q[:, 0], sg*c.th_at(q[:, 0], q[:, 1]), off)
             for k, (poly, mp) in enumerate(((fr, mf), (s1, ms), (s2, ms))):
-                q = rnd(poly, K['r'][k]); e1, e2 = grow(q, .020), grow(q, .048); c.patch(o, q, mp, 'glass', .006, 7, (k/3+.003, .005, 1/3-.006, .49)); c.ring(o, q, e1, mp, 'seal', .010); c.ring(o, e1, e2, mp, K['frame'], .012 if K['frame'] == 'frame' else .008)
+                if poly is None: continue
+                q = rnd(poly, K['r'][k]); e1, e2 = grow(q, .020), grow(q, .048)
+                if K.get('mask'): c.patch(o, grow(q, K['mask']), mp, 'mask', .010, 7)
+                c.patch(o, q, mp, 'glass', .020 if K.get('mask') else .007, 7, (k/3+.003, .005, 1/3-.006, .49)); c.ring(o, q, e1, mp, 'seal', .024 if K.get('mask') else .011); c.ring(o, e1, e2, mp, K['frame'], .026 if K.get('mask') else .012 if K['frame'] == 'frame' else .008)
                 for t_ in range(0, len(e1), 3):  # retaining screws
                     v = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0125)[0]; n_ = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0165)[0]; tube(o, v, n_, .006, 'seal', n=6)
             # wiper parked along the lower edge, following the glass
@@ -238,7 +252,8 @@ class Craft:
     # ------------------------------------------------ wing
     def wingdef(c):
         W = c.P['wing']; tl = math.tan(W['sw']*D2R)
-        c.le = lambda x: W['le']+(np.asarray(x, float)-W['x0'])*tl-W['glove']*np.clip((c.P['eng']['x']-.7-np.asarray(x, float))/(c.P['eng']['x']-.7-W['x0']), 0, 1.15)**1.25
+        c.sp = max(11.6 if c.name in ('A320', 'A20N', 'B738') else 0, W['cr']+3.2, (W['b']-W['x0'])*tl+W['ct']+2.1); ex_ = P_['x'] if (P_ := c.P['eng']).get('x') else W['xk']
+        c.le = lambda x: W['le']+(np.asarray(x, float)-W['x0'])*tl-W['glove']*np.clip((ex_-.7-np.asarray(x, float))/(ex_-.7-W['x0']), 0, 1.15)**1.25
         te0 = W['le']+W['cr']; tek = te0+W['tek']; teT = W['le']+(W['b']-W['x0'])*tl+W['ct']
         c.te = lambda x: np.where(np.asarray(x) < W['xk'], lerp(te0, tek, (np.asarray(x, float)-W['x0'])/(W['xk']-W['x0'])), lerp(tek, teT, (np.asarray(x, float)-W['xk'])/(W['b']-W['xk'])))
         c.wz = lambda x: c.P['Hc']+W['z']+(np.asarray(x, float)-W['x0'])*math.tan(W['dih']*D2R)+.35*np.clip((np.asarray(x, float)-W['x0'])/(W['b']-W['x0']), 0, 1)**2
@@ -251,7 +266,7 @@ class Craft:
         ch = c.te(x)-c.le(x); y = c.foil(np.asarray(u, float), c.tc(x), up)*ch; d = (np.asarray(u)-.35)*ch; a = c.tw(x)
         return np.stack(np.broadcast_arrays(x, c.le(x)+.35*ch+d*np.cos(a)+y*np.sin(a), c.wz(x)+y*np.cos(a)-d*np.sin(a)), -1)
     def wuv(c, p, up):  # planar map: upper skin in the lower half of the image, lower skin in the upper half
-        W = c.P['wing']; s0 = W['le']-1.4; sp = 11.6; return np.stack([np.abs(p[..., 0])/17.6, ((p[..., 1]-s0)/sp)*.5+(0 if up else .5)], -1)
+        W = c.P['wing']; s0 = W['le']-1.4-W['glove']*0; sp = c.sp; return np.stack([np.abs(p[..., 0])/(W['b']*1.032), ((p[..., 1]-s0)/sp)*.5+(0 if up else .5)], -1)
     def wing(c):
         c.wingdef(); P = c.P; W = P['wing']; CUT = .735; o = c.o('wings'); ne = 15
         ua = lambda e: (1-np.cos(np.linspace(0, math.pi, ne)))/2*e
@@ -282,8 +297,8 @@ class Craft:
             for x in P['ftf']:
                 ch = float(c.te(x)-c.le(x)); s1 = float(c.te(x))+.55; s0 = s1-max(2.7, ch*.72); rr = []; t = np.linspace(0, 2*math.pi, 18, endpoint=False)
                 for q in np.linspace(0, 1, 16):
-                    s = lerp(s0, s1, q); r = (math.sin(math.pi*q**.72)**.62) if 0 < q < 1 else .02; u = np.clip((s-float(c.le(x)))/ch, 0, 1); z = float(c.wp(x, u, False)[2])-.02-.20*r-.1*max(0, q-.75)
-                    rr.append(np.stack([mir*x+np.sin(t)*.165*r, np.full(18, s), z+np.cos(t)*.30*r], 1))
+                    s = lerp(s0, s1, q); r = (math.sin(math.pi*q**.72)**.62) if 0 < q < 1 else .02; u = np.clip((s-float(c.le(x)))/ch, 0, 1); z = float(c.wp(x, u, False)[2])-.02-.20*c.k*r-.1*max(0, q-.75)
+                    rr.append(np.stack([mir*x+np.sin(t)*.165*c.k*r, np.full(18, s), z+np.cos(t)*.30*c.k*r], 1))
                 loft(o, rr, 'wing', True, True, np.full((16*18, 2), (.01, .02)))
             # static wicks, navigation light, landing light
             for x in np.linspace(P['aile'][0], W['b']-.2, 6): p = c.wp(x, 1., True)*[mir, 1, 1]; tube(o, p, p+[0, .17, 0], .006, 'dark', n=5)
@@ -298,19 +313,23 @@ class Craft:
             if f > .93: k = (f-.93)/.07; l += ch*.45*k*k; ch *= 1-.5*k*k
             t = lerp(W['tt'], .08, f); a = c.foil(u[::-1], t, True, .01)*ch; d = c.foil(u[1:], t, False, .01)*ch; h = np.concatenate([a, d]); s = l+np.concatenate([u[::-1], u[1:]])*ch; tw = (np.concatenate([u[::-1], u[1:]])-.35)*ch*W['tw']*D2R*(1-min(1, f*3))
             rr.append(np.stack([mir*(b+dx-np.sin(ph)*h), s, zc+dz+np.cos(ph)*h-tw], 1))
-        sw = int(N*arc*.55/tot)+1; loft(o, rr[:sw+1], 'wing', uv=np.full(((sw+1)*rr[0].shape[0], 2), (.01, .02))); loft(o, rr[sw:], 'winglet', False, True)
+        sw = int(N*arc*.55/tot)+1; loft(o, rr[:sw+1], 'wing', uv=np.full(((sw+1)*rr[0].shape[0], 2), (.01, .02))); loft(o, rr[sw:], 'wing' if K.get('grey') else 'winglet', False, True, np.full(((N+1-sw)*rr[0].shape[0], 2), (.01, .02)))
+        if K.get('fence'):  # A380 wing tip fence
+            up, dn = K['fence']; e = rr[-1]; X, sl, ch, zz = e[:, 0].mean(), e[:, 1].min(), np.ptp(e[:, 1]), e[:, 2].mean(); F_ = []
+            for f in (-1, -.5, 0, .5, 1): h = f*(up if f > 0 else dn); k_ = 1-.62*abs(f); F_.append(np.stack([X+np.sin(np.linspace(0, 2*math.pi, 16, endpoint=False))*.05*k_, sl+ch*(.5+.5*np.cos(np.linspace(0, 2*math.pi, 16, endpoint=False))*k_+.42*abs(f)), np.full(16, zz+h)], 1))
+            loft(o, F_, 'winglet', True, True)
         p = rr[2][ne-1]; tube(o, p+[0, -.03, 0], p+[mir*.03, .34, .0], .045, 'red' if mir < 0 else 'green', .03, n=10)
 
     # ------------------------------------------------ engines
-    def engine(c, mir):
-        E = c.P['eng']; o = c.o('engine'+('L' if mir < 0 else 'R')); r = E['d']/2; X, S, Z = mir*E['x'], E['s'], E['z']; b = E['k'] == 'b'; wide_ = E['k'] != 'a'; C = (X, S, Z)
+    def engine(c, mir, pos=None, idx=''):
+        E = dict(c.P['eng'], **(pos or {})); o = c.o('engine'+('L' if mir < 0 else 'R')+idx); long = E['k'] == 'long'; D0 = {'a': 2.37, 'long': 2.37, 'n': 2.53, 'b': 2.10}[E['k']]; kk = E['d']/D0; r = D0/2; X, S, Z = mir*E['x'], E['s'], E['z']; b = E['k'] == 'b'; wide_ = E['k'] in 'bn'; C = (X, S, Z)
         def shp(x, z, ax):
             if not b: return x, z
             k = 1-smooth(1.2, 3.1, ax); lo = z < 0; z2 = np.where(lo, z*(1-.15*k), z); rr = np.hypot(x, z)+1e-9; bulge = np.where(lo, np.abs(np.sin(2*np.arctan2(x, -z)))*.055*k, 0); return x*(1+bulge+.02*k), z2*(1+bulge*.6)
-        LN = 3.35 if wide_ else 3.05; q = lambda pr: [(a, k*r) for a, k in pr]
+        LN = 4.35 if long else 3.35 if wide_ else 3.05; q = lambda pr: [(a, k*r) for a, k in pr]
         lip = q([(.16, .925), (.09, .895), (.035, .862), (0, .825), (.02, .79), (.07, .765), (.14, .752)]); lathe(o, lip, C, 'lip', 72, shape=shp)
-        cowl = q([(.16, .925), (.32, .958), (.55, .985), (.9, 1.), (1.4, 1.), (1.9, .982), (2.3, .95), (2.65, .905), (LN, .80)]); lathe(o, cowl, C, 'engine', 72, shape=shp)
-        lathe(o, q([(LN, .80), (LN-.015, .785), (LN-.5, .80), (LN-1., .80)]), C, 'metal', 72, shape=shp)
+        cowl = q([(.16, .925), (.32, .958), (.55, .985), (.9, 1.), (1.4, 1.), (1.9, .982), (2.3, .95), (2.65, .905), (LN, .80)] if not long else [(.16, .925), (.32, .958), (.55, .985), (.9, 1.), (1.4, 1.), (2.0, .985), (2.7, .945), (3.4, .87), (LN, .72)]); lathe(o, cowl, C, 'engine', 72, shape=shp)
+        y_ = .72 if long else .80; lathe(o, q([(LN, y_), (LN-.015, y_-.015), (LN-.5, y_), (LN-1., y_)]), C, 'metal', 72, shape=shp)
         FS = .92; lathe(o, q([(.14, .752), (.3, .742), (.6, .755), (FS-.08, .765)]), C, 'liner', 72, shape=shp); lathe(o, q([(FS-.08, .765), (FS+.45, .765)]), C, 'dark', 72, shape=shp)
         # fan: twisted blades, hub, spinner with its spiral mark, stator disc behind
         R0, R1 = .24*r, .745*r; n = E['n']; V, F = [], []; wide = 1.25 if b else 1.75 if wide_ else .92
@@ -328,32 +347,42 @@ class Craft:
             for k in (-1, 1): rk = rr+k*ww; V.append((X+math.sin(a)*(rk+.003), S+np.interp(rk, rd[:-1], ax[:-1])-.006, Z+math.cos(a)*(rk+.003)))
         o.add(np.array(V), grid(40, 2), 'white', outward=(0, -1, 0))
         # core: cowl, hot nozzle, plug
-        lathe(o, q([(LN-1., .62), (LN-.4, .635), (LN, .60), (LN+.35, .535), (LN+.62, .475)]), C, 'metal', 56); lathe(o, q([(LN+.62, .475), (LN+.8, .43), (LN+.95, .395), (LN+.94, .38), (LN+.4, .40)]), C, 'hot', 56)
-        lathe(o, q([(LN+.35, .27), (LN+.75, .275), (LN+1.0, .22), (LN+1.25, .12), (LN+1.4, .055), (LN+1.43, .005)]), C, 'hot', 40); lathe(o, q([(LN+.42, .42), (LN+.43, .01)]), C, 'dark', 32)
-        lathe(o, q([(LN-.95, .80), (LN-.94, .60)]), C, 'dark', 48)
+        if long:  # mixed exhaust: only the plug is visible inside the common nozzle
+            lathe(o, q([(LN-.95, .40), (LN-.5, .42), (LN-.1, .30), (LN+.25, .12), (LN+.38, .005)]), C, 'hot', 40); lathe(o, q([(LN-.9, .74), (LN-.89, .01)]), C, 'dark', 48)
+        else:
+            lathe(o, q([(LN-1., .62), (LN-.4, .635), (LN, .60), (LN+.35, .535), (LN+.62, .475)]), C, 'metal', 56); lathe(o, q([(LN+.62, .475), (LN+.8, .43), (LN+.95, .395), (LN+.94, .38), (LN+.4, .40)]), C, 'hot', 56)
+            lathe(o, q([(LN+.35, .27), (LN+.75, .275), (LN+1.0, .22), (LN+1.25, .12), (LN+1.4, .055), (LN+1.43, .005)]), C, 'hot', 40); lathe(o, q([(LN+.42, .42), (LN+.43, .01)]), C, 'dark', 32)
+            lathe(o, q([(LN-.95, .80), (LN-.94, .60)]), C, 'dark', 48)
         # cowl split lines, latches, strakes
         pr = np.array(cowl); sr = lambda s, a, off=.0: (lambda R_: (lambda x, z: np.array([X+x, S+s, Z+z]))(*[float(v) for v in shp(np.array(math.sin(a)*R_), np.array(math.cos(a)*R_), s)]))(np.interp(s, pr[:, 0], pr[:, 1])+off)
         for s, w in ((.56, .010), (1.55, .012), (2.62, .012)):
-            an = np.linspace(0, 2*math.pi, 73); V = [sr(s+d, a, .0025) for a in an for d in (-w, w)]; o.add(np.array(V), grid(73, 2), 'seal', outward=lambda p: p-np.array([X, p[1], Z]))
+            an = np.linspace(0, 2*math.pi, 73); V = [sr(s+d, a, .007) for a in an for d in (-w, w)]; o.add(np.array(V), grid(73, 2), 'seal', outward=lambda p: p-np.array([X, p[1], Z]))
         for a0 in (.16, -.16, math.pi):
-            ss = np.linspace(.56, LN-.03, 18); V = [sr(s, a0+d/r, .0025) for s in ss for d in (-.008, .008)]; o.add(np.array(V), grid(18, 2), 'seal', outward=lambda p: p-np.array([X, p[1], Z]))
+            ss = np.linspace(.56, LN-.03, 18); V = [sr(s, a0+d/r, .007) for s in ss for d in (-.008, .008)]; o.add(np.array(V), grid(18, 2), 'seal', outward=lambda p: p-np.array([X, p[1], Z]))
         a = -mir*55*D2R; V = []
         for f in np.linspace(0, 1, 9): V += [sr(.75+f*1.05, a, -.01), sr(.75+f*1.05, a, .26*math.sin(math.pi*min(1, f*.62+.0))**.9)]
         o.add(np.array(V), grid(9, 2), 'engine', outward=(0, 0, 1))
+        if E.get('chev'):  # serrated fan nozzle
+            for i in range(18): a = 2*math.pi*i/18; h_ = math.pi/18; o.add(np.array([sr(LN-.02, a-h_), sr(LN-.02, a+h_), sr(LN, a, -.02)+[0, .30, 0]]), [(0, 1, 2)], 'engine', outward=(math.sin(a), 0, math.cos(a)))
+        for i in range(len(o.v)): o.v[i] = (o.v[i]-np.array(C))*kk+np.array(C)
+        LN *= kk; sr0 = sr; sr = lambda s, a, off=0.: (sr0(s/kk, a, off)-np.array(C))*kk+np.array(C); r *= kk
+        if E.get('rear'):  # stub pylon to the rear fuselage
+            t = np.linspace(0, 2*math.pi, 20, endpoint=False); y_ = 5*.11*(.2969*np.sqrt((1+np.cos(t))/2)-.126*(1+np.cos(t))/2-.3516*((1+np.cos(t))/2)**2+.2843*((1+np.cos(t))/2)**3-.1036*((1+np.cos(t))/2)**4)*np.sign(np.sin(t)+1e-9); cp = LN*.78
+            loft(o, [np.stack([np.full(20, mir*x_), S+LN*.25+(1+np.cos(t))/2*cp, Z-.05+y_*cp*1.2], 1) for x_ in (E['x']-r*.8, c.R*.62)], 'engine', True, True); return
         # pylon
-        x = E['x']; le, te = float(c.le(x)), float(c.te(x)); s0, s1 = S+.95, le+.68*(te-le); rr = []; t = np.linspace(0, 2*math.pi, 20, endpoint=False)
+        x = E['x']; le, te = float(c.le(x)), float(c.te(x)); s0, s1 = S+.95*kk, le+.68*(te-le); rr = []; t = np.linspace(0, 2*math.pi, 20, endpoint=False)
         for f in np.linspace(0, 1, 26):
             s = lerp(s0, s1, f); u = (s-le)/(te-le); top0 = float(sr(min(s-S, LN), 0)[2]); wl = float(c.wp(x, max(0., u), False)[2]) if u > 0 else float(c.wz(x))
             zt = lerp(top0-.05, float(c.wz(x))+.10, smooth(s0, le+.25, s)) if u < .06 else wl+.10
             zt = max(zt, top0-.05) if u < .0 else zt
-            nz = S+LN+.35; zb = Z+.45*r if s < nz else lerp(Z+.45*r, wl+.0, smooth(nz, s1, s)); wd = .19*min(1, (f+.02)*4.5)**.6*min(1, (1.03-f)*3.2)**.7
+            nz = S+LN+(.35*kk if not long else -.3); zb = Z+.45*r if s < nz else lerp(Z+.45*r, wl+.0, smooth(nz, s1, s)); wd = .19*max(.75, kk)*min(1, (f+.02)*4.5)**.6*min(1, (1.03-f)*3.2)**.7
             cs, sn = np.cos(t), np.sin(t); rr.append(np.stack([X+np.sign(cs)*np.abs(cs)**.45*wd, np.full(20, s), (zt+zb)/2+np.sign(sn)*np.abs(sn)**.45*(zt-zb)/2], 1))
         loft(o, rr, 'engine', True, True)
 
     # ------------------------------------------------ tail
     def tail(c):
         P = c.P; F, H = P['fin'], P['hs']; o = c.o('fin'); ne = 14; u = (1-np.cos(np.linspace(0, math.pi, ne)))/2; tl = math.tan(F['sw']*D2R); y = lambda uu, t: 5*t*(.2969*np.sqrt(uu)-.126*uu-.3516*uu**2+.2843*uu**3-.1036*uu**4)
-        z0 = float(P['Hc']+c.top(F['le']+2))-.25; hh = P['H']-z0; rr = []; zs = np.concatenate([np.linspace(0, .95, 14), [.975, .99, 1.]])
+        z0 = float(P['Hc']+c.top(F['le']+F['c']*.34))-.25*c.k; hh = P['H']-z0; rr = []; zs = np.concatenate([np.linspace(0, .95, 14), [.975, .99, 1.]])
         rootz = lambda s: float(P['Hc']+c.top(s))
         for q in zs:
             z = z0+q*hh; ch = lerp(F['c']+.2, F['ct'], q); l = F['le']-.2+q*hh*tl
@@ -362,7 +391,7 @@ class Craft:
         loft(o, rr, 'tail', False, True)
         fl, fh = F['fil']; rr = []  # dorsal fillet
         for f in np.linspace(0, 1, 18):
-            s = F['le']-fl+f*(fl+fh*tl+.35); zt = rootz(s)+(fh*(max(0, s-(F['le']-fl))/(fl+fh*tl+.0))**(1.7 if fl < 3 else 1.35)); w = .015+.13*f; rr.append([(-w*1.5, s, rootz(s)-.12), (-w*.75, s, lerp(rootz(s), zt, .45)), (-w*.25, s, zt-.03), (0, s, zt), (w*.25, s, zt-.03), (w*.75, s, lerp(rootz(s), zt, .45)), (w*1.5, s, rootz(s)-.12)])
+            s = F['le']-fl+f*(fl+fh*tl+.35); zt = rootz(s)+(fh*(max(0, s-(F['le']-fl))/(fl+fh*tl+.0))**(1.7 if fl < 3 else 1.35)); w = .015+.13*f*c.k; rr.append([(-w*1.5, s, rootz(s)-.12), (-w*.75, s, lerp(rootz(s), zt, .45)), (-w*.25, s, zt-.03), (0, s, zt), (w*.25, s, zt-.03), (w*.75, s, lerp(rootz(s), zt, .45)), (w*1.5, s, rootz(s)-.12)])
         o.add(np.array(rr).reshape(-1, 3), grid(18, 7), 'tail', outward=lambda p: np.array([p[0]*4, -.1, .3]))
         def seam(o, A, B, w, mat='seal'):  # thin dark line between two surface points per side
             A, B = np.array(A), np.array(B); d = np.array([0, w, 0]); o.add(np.array([A-d, A+d, B+d, B-d]), [(0, 1, 2, 3)], mat, outward=(A+B)/2*[1, 0, 0]+[0, 0, .001])
@@ -388,15 +417,22 @@ class Craft:
         lathe(o, pr, (x, s, z), 'tyre', 40, 'x'); k = side; lathe(o, [(k*.5*w, .60*r), (k*.46*w, .57*r), (k*.30*w, .53*r), (k*.24*w, .42*r), (k*.26*w, .24*r), (k*.40*w, .20*r), (k*.44*w, .15*r), (k*.44*w, .004)], (x, s, z), 'hub', 32, 'x'); lathe(o, [(-k*.46*w, .60*r), (-k*.35*w, .5*r), (-k*.35*w, .004)], (x, s, z), 'hyd', 24, 'x')
         for i in range(9):
             a = 2*math.pi*i/9; p = np.array([x+k*.245*w, s+math.sin(a)*.34*r, z+math.cos(a)*.34*r]); tube(o, p, p+[k*.012, 0, 0], .065*r, 'dark', n=10)
+    def bogie(c, o, X, s, d, w, g):
+        ax = d/2; n = w//2; sp = d*1.13; k_ = d/1.14
+        if n > 1: tube(o, (X, s-(n-1)/2*sp-.12, ax), (X, s+(n-1)/2*sp+.12, ax), .12*k_, 'strut')
+        for i in range(n):
+            y = s+(i-(n-1)/2)*sp; tube(o, (X-g, y, ax), (X+g, y, ax), .075*k_, 'strut')
+            for k in (-1, 1): c.wheel(o, X+k*g, y, ax, d, .35*d, k); lathe(o, [(-k*.21*k_, .30*k_), (-k*.30*k_, .28*k_), (-k*.30*k_, .1)], (X+k*g, y, ax), 'metal', 24, 'x')
     def gear(c):
+        kn = c.P['ng']['d']/.76; kg = c.P['mg']['d']/1.14*(1.35 if c.P['mg'].get('w', 2) > 2 else 1)
         P = c.P; N, M = P['ng'], P['mg']; top = float(c.fus(N['s'], math.pi)[2])+.30; o = c.o('gearNose', (0, N['s'], top)); ax = N['d']/2; s = N['s']
-        tube(o, (0, s, top), (0, s, ax+.62), .095, 'strut'); tube(o, (0, s, ax+.66), (0, s, ax+.58), .115, 'strut'); tube(o, (0, s, ax+.62), (0, s, ax), .06, 'chrome'); tube(o, (-.30, s, ax), (.30, s, ax), .055, 'strut')
-        for m in (-1, 1): c.wheel(o, m*.215, s, ax, N['d'], .225, m)
+        tube(o, (0, s, top), (0, s, ax+.62), .095*kn, 'strut'); tube(o, (0, s, ax+.66), (0, s, ax+.58), .115*kn, 'strut'); tube(o, (0, s, ax+.62), (0, s, ax), .06*kn, 'chrome'); tube(o, (-.30*kn, s, ax), (.30*kn, s, ax), .055*kn, 'strut')
+        for m in (-1, 1): c.wheel(o, m*.215*kn, s, ax, N['d'], .225*kn, m)
         for a, b in (((0, s+.10, ax+.70), (0, s+.30, ax+.36)), ((0, s+.30, ax+.36), (0, s+.05, ax+.06))): tube(o, a, b, .028, 'strut', n=8)
-        tube(o, (0, s, ax+1.0), (0, s-.95, top-.02), .045, 'strut', n=10); tube(o, (-.14, s-.02, ax+.86), (.14, s-.02, ax+.86), .05, 'strut', n=10)
+        tube(o, (0, s, ax+1.0), (0, s-.95, top-.02), .045*kn, 'strut', n=10); tube(o, (-.14, s-.02, ax+.86), (.14, s-.02, ax+.86), .05, 'strut', n=10)
         for m in (-1, 1):
             tube(o, (m*.20, s-.04, ax+1.02), (m*.20, s-.13, ax+1.02), .085, 'metal', .10, n=16); tube(o, (m*.20, s-.13, ax+1.02), (m*.20, s-.135, ax+1.02), .092, 'lamp', n=16); tube(o, (m*.07, s+.09, top-.1), (m*.05, s+.09, ax+.15), .011, 'hyd', n=6)
-        W = .40; zb = top-.30  # doors and the open bay
+        W = .40*kn; zb = top-.30  # doors and the open bay
         for m in (-1, 1):
             for a, b, h in (((s-.12), s+.95, .40), (s-1.75, s-.2, .44)):
                 z = [float(c.fus(q, math.pi-.1)[2]) for q in (a, b)]; V = [(m*W, a, z[0]+.03), (m*W, b, z[1]+.03), (m*(W+.06), b-.05, z[1]-h), (m*(W+.06), a+.05, z[0]-h)]; V += [(x+m*.025, y, zz) for x, y, zz in V]
@@ -405,8 +441,7 @@ class Craft:
         B = c.o('bay'); a0 = s-.15 if P['mg']['doors'] else s-1.8; V = np.array([[c.fus(q, math.pi+t, .004) for t in np.linspace(-.215, .215, 7)] for q in np.linspace(a0, s+.98, 8)]); B.add(V.reshape(-1, 3), grid(8, 7), 'dark', outward=(0, 0, -1))
         for m in (-1, 1):
             X = m*M['x']; s = M['s']; ax = M['d']/2; top = float(c.wz(abs(X)))-.02; o = c.o('gearMain'+('L' if m < 0 else 'R'), (X, s, top)); z1 = ax+.62
-            tube(o, (X, s, top), (X, s, z1), .135, 'strut', .125); tube(o, (X, s, z1+.05), (X, s, z1-.05), .155, 'strut'); tube(o, (X, s, z1), (X, s, ax), .085, 'chrome'); g = .43 if P['mg']['doors'] else .40; tube(o, (X-g, s, ax), (X+g, s, ax), .075, 'strut')
-            for k in (-1, 1): c.wheel(o, X+k*g, s, ax, M['d'], .40, k); lathe(o, [(-k*.21, .30), (-k*.30, .28), (-k*.30, .1)], (X+k*g, s, ax), 'metal', 24, 'x')
+            tube(o, (X, s, top), (X, s, z1), .135*kg, 'strut', .125*kg); tube(o, (X, s, z1+.05), (X, s, z1-.05), .155*kg, 'strut'); tube(o, (X, s, z1), (X, s, ax), .085*kg, 'chrome'); c.bogie(o, X, s, M['d'], M.get('w', 2), .43 if c.name in ('A320', 'A20N') else .40 if not M['doors'] else .38*M['d'])
             for a, b in (((X, s+.14, z1+.12), (X, s+.46, ax+.42)), ((X, s+.46, ax+.42), (X, s+.08, ax+.02))): tube(o, a, b, .04, 'strut', n=8)
             tube(o, (X, s, z1+.35), (X-m*1.25, s+.05, top+.08), .06, 'strut', n=10); tube(o, (X-m*.62, s+.03, (z1+.35+top)/2), (X-m*.1, s+.05, top-.1), .035, 'strut', n=8); tube(o, (X, s, z1+.45), (X, s-.75, top+.02), .05, 'strut', n=10)
             for q in (.05, -.06): tube(o, (X+q, s+.15, top-.2), (X+q*.6, s+.13, ax+.25), .013, 'hyd', n=6)
@@ -422,6 +457,10 @@ class Craft:
                     for ss, xx in p_: g_ = c.fus(np.full(200, ss), a, off); out.append([m*xx, ss, np.interp(-xx, -g_[:, 0], g_[:, 2])])
                     return np.array(out)
                 c.patch(c.objs[0], q, under, 'dark', .008, 8)
+        # A340 centre gear, A380 six-wheel body gears
+        extra = [('gearCentre', 0, M['s']+M['centre'], 2)] if 'centre' in M else [('gearBody'+'LR'[m > 0], m*M['body'][0]/2, M['s']-M['body'][2]*.9, M['body'][1]) for m in (-1, 1)] if 'body' in M else []
+        for nm, X, s, w in extra:
+            ax = M['d']/2; th = math.pi-math.asin(min(.9, abs(X)/c.R)); top = float(c.fus(s, th)[2])+.35; o = c.o(nm, (X, s, top)); tube(o, (X, s, top), (X, s, ax+.55), .14*kg, 'strut'); tube(o, (X, s, ax+.55), (X, s, ax), .09*kg, 'chrome'); c.bogie(o, X, s, M['d'], w, .38*M['d']); tube(o, (X, s, ax+.8), (X, s-1.1, top), .06*kg, 'strut', n=10)
 
     # ------------------------------------------------ textures
     def panes(c, save):
@@ -450,21 +489,21 @@ class Craft:
         px = Lf/w; img = np.full((h, w), .90, np.float32); hgt = np.zeros((h, w), np.float32); rng = np.random.default_rng(7)
         def line(d, wd, dark, depth=1.):  # d: signed distance field in metres
             nonlocal img, hgt; k = np.clip((wd/2+px*.7-np.abs(d))/(px*1.4), 0, 1); img = img*(1-k*dark); hgt = hgt-k*depth
-        ring_s = [x for x in np.arange(7.0, Lf-1.5, 2.54)]
+        ring_s = [x for x in np.arange(max(7.0, c.nl), Lf-1.5, 2.54)]
         for q in [P['cockpit']['radome']]+ring_s: line(s-q, .008, .16, .5)
-        for a in (0, 38, 74, 118, 150): line(np.where(s > 6.5, (np.abs(th)-a*D2R)*rz, 9), .008, .13, .5)
+        for a in (0, 38, 74, 118, 150): line(np.where(s > c.nl-.5, (np.abs(th)-a*D2R)*rz, 9), .008, .13, .5)
         rr = lambda s0, z0, w_, h_, r: (lambda q, t: np.minimum(np.maximum(q, t), 0)+np.hypot(np.maximum(q, 0), np.maximum(t, 0))-r)(np.abs(s-s0)-w_/2+r, np.abs((np.abs(th)-float(c.th_at(s0, z0)))*rz)-h_/2+r)
         for d in P['doors']:
             f = rr(d[0], d[3], d[1], d[2], .13); line(f, .020, .72); line(f-.07, .008, .22, .4); line(rr(d[0]+.24, d[3]+.02, .17, .05, .02), .015, .6)
         for d in P['exits']: f = rr(d[0], d[3], d[1], d[2], .11); line(f, .016, .62); line(f-.05, .006, .18, .3)
         R = th > 0
         for d in P['cargo']: f = rr(d[0], d[3], d[1], d[2], .10); line(np.where(R, f, 9), .020, .66)
-        for q, zz, a, b in ((3.2, -1.2, .7, .5), (6.6, -1.35, .5, .4), (27.8, -.7, .7, .45), (11.0, -1.3, .45, .45), (34.0, .45, .9, .35)): line(rr(q, zz, a, b, .05), .010, .30, .6)
-        F = P['fair']['s']; fz = np.where((s > F[0]+.9) & (s < F[3]-1.), z-(-.72+.35*np.cos((s-(F[0]+F[3])/2)/(F[3]-F[0])*2.6)*.3), 9); line(fz, .012, .34)
+        for q, zz, a, b in ((3.2, -1.2, .7, .5), (6.6, -1.35, .5, .4), (27.8, -.7, .7, .45), (11.0, -1.3, .45, .45), (34.0, .45, .9, .35)): q, zz = (q*Lf/37.45, zz*c.k) if q > 7 else (q, zz*c.k); line(rr(q, zz, a, b, .05), .010, .30, .6)
+        F = P['fair']['s']; fz = np.where((s > F[0]+.9) & (s < F[3]-1.), z-(-.72*c.k+.35*np.cos((s-(F[0]+F[3])/2)/(F[3]-F[0])*2.6)*.3), 9); line(fz, .012, .34)
         for q in np.linspace(F[0]+2, F[3]-2.4, 6): line(np.where(np.cos(th) < -.45, s-q, 9), .010, .24)
         # belly grime and streaks behind the drains and the gear bay
         from scipy.ndimage import gaussian_filter, zoom
-        n1 = zoom(rng.normal(size=(h//32, w//128)), (32, 128), order=1)[:h, :w]; n2 = zoom(rng.normal(size=(h//4, w//256)), (4, 256), order=1)[:h, :w]; dirt = smooth(-.55, -1., np.cos(th))*smooth(4, 16, s)*(1-.5*smooth(27, 34, s)); img *= 1-dirt*np.clip(.10+.05*n1+.045*n2, 0, .35); img *= 1-.006*np.abs(n1)
+        n1 = zoom(rng.normal(size=(h//32, w//128)), (32, 128), order=1)[:h, :w]; n2 = zoom(rng.normal(size=(h//4, w//256)), (4, 256), order=1)[:h, :w]; dirt = smooth(-.55, -1., np.cos(th))*smooth(4, 16, s)*(1-.5*smooth(.72*Lf, .91*Lf, s)); img *= 1-dirt*np.clip(.10+.05*n1+.045*n2, 0, .35); img *= 1-.006*np.abs(n1)
         rgb = np.stack([img, img*1.002, img*1.005], -1)
         soot = np.exp(-((s-Lf)/.45)**2); rgb *= (1-.35*soot)[..., None]
         save = lambda a, n: Image.fromarray((np.clip(a, 0, 1)[::-1]*255).astype(np.uint8)).save(os.path.join(out, n), quality=88)
@@ -472,18 +511,18 @@ class Craft:
         save(rgb, 'body.jpg'); save(nm(hgt, .28), 'body_n.jpg')
         c.panes(save)
         # wing: planar atlas, lower half of the image = upper skin
-        W = P['wing']; w2, h2 = 3072, 2048; x = (np.arange(w2)+.5)/w2*17.6; v = (np.arange(h2//2)+.5)/(h2//2)*11.6+W['le']-1.4; xx, ss = np.meshgrid(x, v); le, te = c.le(x)[None], c.te(x)[None]; u = (ss-le)/(te-le); ch = te-le; px = 11.6/(h2//2); halves = []; hs = []
+        W = P['wing']; w2, h2 = 3072, 2048; x = (np.arange(w2)+.5)/w2*W['b']*1.032; v = (np.arange(h2//2)+.5)/(h2//2)*c.sp+W['le']-1.4; xx, ss = np.meshgrid(x, v); le, te = c.le(x)[None], c.te(x)[None]; u = (ss-le)/(te-le); ch = te-le; px = c.sp/(h2//2); halves = []; hs = []
         for up in (True, False):
             img = np.full(xx.shape, .735, np.float32); hgt = np.zeros_like(img)
             nn = zoom(rng.normal(size=(9, 13)), (h2//2/9, w2/13), order=1)[:h2//2, :w2]; img *= 1+.012*nn
             inb = lambda a, b: (xx > a) & (xx < b); us = .16 if up else .10
-            if up: sl = (u < us) & (xx > P['slats'][0][0]); img = np.where(sl, .80, img); wk = inb(W['x0'], 14) & (u > .22) & (u < .56); line(np.where(inb(W['x0'], W['b']-.6), np.minimum(np.abs(u-.2), np.abs(u-.575))*ch, 9), .035, .55, .1)
+            if up: sl = (u < us) & (xx > P['slats'][0][0]); img = np.where(sl, .80, img); wk = inb(W['x0'], W['b']*.8) & (u > .22) & (u < .56); line(np.where(inb(W['x0'], W['b']-.6), np.minimum(np.abs(u-.2), np.abs(u-.575))*ch, 9), .035, .55, .1)
             for a, b in P['slats']: line(np.where(inb(a, b), (u-us)*ch, 9), .016, .5); [line(np.where(u < us, xx-q, 9), .016, .5) for q in (a, b)]
             a, b = P['aile']; line(np.where(inb(a, b), (u-.755)*ch, 9), .018, .6); [line(np.where(u > .755, xx-q, 9), .018, .6) for q in (a, b)]
-            for q in np.arange(3.0, 16.8, 1.42): line(np.where((u > .22) & (u < .56), xx-q-(u-.4)*-.6, 9), .007, .12, .3)
-            for q in (.33, .45): line(np.where(inb(2.2, 16.8), (u-q)*ch, 9), .007, .11, .3)
+            for q in np.arange(W['x0']+1, W['b']-.3, 1.42): line(np.where((u > .22) & (u < .56), xx-q-(u-.4)*-.6, 9), .007, .12, .3)
+            for q in (.33, .45): line(np.where(inb(W['x0']+.2, W['b']-.3), (u-q)*ch, 9), .007, .11, .3)
             if not up:
-                for q in np.arange(3.6, 16, 1.05): e = np.hypot((xx-q)/.17, (ss-(le+.40*ch))/.27)-1; line(e*.2, .010, .28, .4)
+                for q in np.arange(W['x0']+1.6, W['b']-1, 1.05): e = np.hypot((xx-q)/.17, (ss-(le+.40*ch))/.27)-1; line(e*.2, .010, .28, .4)
             img *= 1-.10*smooth(.6, 1., u)*np.clip(.6+.4*nn, 0, 1); halves.append(img); hs.append(hgt)
         g_ = np.vstack(halves); save(np.stack([g_*.985, g_*1.0, g_*1.018], -1), 'wing.jpg'); save(nm(np.vstack(hs), .28), 'wing_n.jpg')
 
@@ -492,7 +531,7 @@ def lathe_v(o, prof, c, mat, d=1, n=20):
 
 def build(name, out):
     os.makedirs(out, exist_ok=True); tx = os.path.join(out, name+'_tex'); os.makedirs(tx, exist_ok=True)
-    c = Craft(name); c.fuselage(); c.wing(); [c.engine(m) for m in (-1, 1)]; c.tail(); c.gear(); c.textures(tx)
+    c = Craft(name); c.fuselage(); c.wing(); [c.engine(m, p_, str(i) if i else '') for i, p_ in enumerate(c.P.get('engs') or [None]) for m in (-1, 1)]; c.tail(); c.gear(); c.textures(tx)
     bpy.ops.wm.read_factory_settings(use_empty=True); img = lambda n: bpy.data.images.load(os.path.join(tx, n)); used = {m for o in c.objs for m in o.m}; img_panes = img('panes.jpg')
     mats = {m: material(m, img(m+'.jpg'), img(m+'_n.jpg')) if m in ('body', 'wing') else material(m, img_panes) if m in ('glass', 'cabin') else material(m) for m in used}
     root = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(root); L = c.P['L']; tris = 0
