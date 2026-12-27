@@ -18,7 +18,7 @@ function merged(parts){let n=0;for(const[g]of parts)n+=g.index?g.index.count:g.a
 const css=h=>'#'+h.toString(16).padStart(6,'0');
 function canvasTex(w,h,draw,like){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.flipY=false;t.encoding=THREE.sRGBEncoding;if(like){t.wrapS=like.wrapS;t.wrapT=like.wrapT}t.anisotropy=8;return t}
 function materials(src,liv){const M={};const white=liv.body||0xf3f5f7,tail=liv.tail,t2=liv.tail2??tail;
- src.traverse(o=>{if(!o.isMesh||M[o.material.name])return;const m=M[o.material.name]=o.material.clone();m.envMap=env;m.envMapIntensity=m.metalness>.5?.95:.38;/* painted parts already get the hemisphere light */if(m.map)m.map.anisotropy=8});
+ src.traverse(o=>{if(!o.isMesh||M[o.material.name])return;const m=M[o.material.name]=o.material.clone();m.envMap=env;m.envMapIntensity=/^(glass|cabin)$/.test(m.name)?1.15:m.metalness>.5?.95:.38;/* painted parts already get the hemisphere light */if(m.map)m.map.anisotropy=8});
  if(M.engine)M.engine.color.setHex(liv.eng||0xeef1f3);if(M.winglet)M.winglet.color.setHex(liv.wl??tail);
  // fin: colour bands along its height
  const B={band:[[0,.52,tail],[.52,.68,t2],[.68,1,tail]],top:[[0,.74,tail],[.74,1,t2]],root:[[0,.2,t2],[.2,1,tail]],white:[[0,.3,white],[.3,1,tail]]}[liv.fin]||[[0,1,tail]];
