@@ -28,7 +28,8 @@ SPEC = {
   ng=dict(s=5.07, d=.76), mg=dict(s=17.71, x=3.795, d=1.14, doors=True),
   win=dict(p=.533, z=.56, a=6.55, b=29.0, w=.235, h=.34), doors=[(5.05,.84,1.86,.50),(30.55,.84,1.86,.52)], exits=[(14.43,.54,1.04,.42),(15.29,.54,1.04,.42)],
   cargo=[(8.2,1.82,1.23,-1.02),(23.6,1.82,1.23,-1.02)],
-  cockpit=dict(front=[(.055,.63),(.84,.56),(.72,1.17),(.055,1.265)], s1=(.98,.56,1.16), s2=(.66,.58,1.12), gap=.08, cut=.27, lean=.0),
+  # window corners measured from a head-on photograph (perspective removed): windscreen (x, z), side panes (s, z)
+  cockpit=dict(front=[(.05,.575),(.93,.61),(.825,1.08),(.045,1.045)], s1=[(2.10,.645),(2.66,.505),(2.86,1.07),(2.62,1.075)], s2=[(2.78,.50),(3.36,.50),(3.36,.77),(3.17,1.045),(2.98,1.065)], r=[(.04,)*4, (.09,.03,.03,.03), (.03,.04,.03,.03,.03)], frame='white', wiper=-.012, tint=(.75,1.35,1.35), radome=.98),
   aile=(13.2,16.75), flapEnd=13.1, slats=[(2.75,5.15),(6.5,9.0),(9.0,11.5),(11.5,14.0),(14.0,16.6)], spo=[(3.1,5.9),(7.0,8.5),(8.5,10.0),(10.0,11.5),(11.5,13.0)], ftf=[6.4,9.0,12.0]),
  'B738': dict(L=39.47, Lf=38.02, Hc=3.20, H=12.55, tip=-.60,
   nose=[(.03,-.47,-.73,.12),(.1,-.37,-.83,.24),(.23,-.24,-.95,.39),(.575,.0,-1.2,.66),(1,.19,-1.41,.92),(1.47,.37,-1.58,1.13),(1.8,.69,-1.68,1.25),(2.15,.96,-1.76,1.36),(2.5,1.17,-1.82,1.46),(3.04,1.42,-1.89,1.58),(3.86,1.68,-1.96,1.72),(5.2,1.90,-1.995,1.84),(6.9,2.005,-2.005,1.88)],
@@ -40,9 +41,10 @@ SPEC = {
   fin=dict(le=31.75, c=5.85, ct=1.95, sw=37.6, fil=(4.0,1.25)),
   hs=dict(le=33.1, x0=.9, c=3.95, ct=1.32, half=7.175, sw=38.2, dih=7, z=1.0),
   ng=dict(s=3.9, d=.69), mg=dict(s=19.6, x=2.86, d=1.13, doors=False),
-  win=dict(p=.508, z=.47, a=6.30, b=31.6, w=.255, h=.36), doors=[(5.25,.86,1.83,.48),(32.15,.76,1.65,.56)], exits=[(17.0,.51,.97,.36),(17.95,.51,.97,.36)],
+  win=dict(p=.508, z=.47, a=6.30, b=31.6, miss=(14,16), w=.255, h=.36), doors=[(5.25,.86,1.83,.48),(32.15,.76,1.65,.56)], exits=[(17.0,.51,.97,.36),(17.95,.51,.97,.36)],
   cargo=[(9.3,1.22,.89,-1.05),(26.0,1.22,.84,-1.0)],
-  cockpit=dict(front=[(.05,.385),(.84,.27),(.68,.71),(.05,.86)], s1=(.50,.25,.71), s2=(.56,.32,.70), gap=.075, cut=.05, lean=.12),
+  # window corners measured from a side photograph: windscreen (x, z), side panes (s, z)
+  cockpit=dict(front=[(.05,.385),(1.13,.34),(1.01,.652),(.05,.69)], s1=[(2.227,.334),(2.69,.211),(2.80,.638),(2.41,.638)], s2=[(2.80,.22),(3.37,.397),(3.345,.68),(2.904,.663)], r=[(.03,)*4, (.03,)*4, (.03,.07,.09,.03)], frame='frame', wiper=.03, tint=(1.7,1.9,1.9), radome=1.3),
   aile=(12.9,16.0), flapEnd=12.7, slats=[(5.7,8.4),(8.4,11.1),(11.1,13.8),(13.8,16.4)], spo=[(2.9,5.3),(6.4,7.9),(7.9,9.4),(9.4,10.9),(10.9,12.4)], ftf=[5.2,8.0,11.2]),
 }
 
@@ -198,7 +200,7 @@ class Craft:
     def windows(c, o):
         P = c.P; W = P['win']; t = np.linspace(0, 2*math.pi, 20, endpoint=False); se = lambda w, h, n=3.4: np.stack([np.sign(np.cos(t))*np.abs(np.cos(t))**(2/n)*w/2, np.sign(np.sin(t))*np.abs(np.sin(t))**(2/n)*h/2], 1)
         skip = [(d[0], d[1]/2+.19) for d in P['doors']]
-        n = int((W['b']-W['a'])/W['p'])+1; ss = [W['a']+i*W['p'] for i in range(n)]; ss = [s for s in ss if all(abs(s-a) > b for a, b in skip)]
+        n = int((W['b']-W['a'])/W['p'])+1; ss = [W['a']+i*W['p'] for i in range(n)]; ss = [s for i, s in enumerate(ss) if i not in W.get('miss', ()) and all(abs(s-a) > b for a, b in skip)]
         allw = [(s, W['z'], W['w'], W['h']) for s in ss]+[(d[0], d[3]+.36, .15, .22) for d in P['doors']]
         for sg in (-1, 1):
             m = lambda q, off, sg=sg: c.fus(q[:, 0], sg*(c.th_at(q[:, 0], q[:, 1])), off)
@@ -207,34 +209,31 @@ class Craft:
                 k = 0 if i >= len(ss) else rnd_.choice(6, p=[.40, .20, .13, .11, .06, .10])  # open, open with seat, blinds pulled by different amounts
                 a = se(w, h)+[s, z]; b = se(w+.018, h+.018)+[s, z]; c.patch(o, a, m, 'cabin', .003, 2, (k/6+.003, .505, 1/6-.006, .49)); c.ring(o, a, b, m, 'seal', .005); c.ring(o, b, se(w+.062, h+.062)+[s, z], m, 'frame', .008)
         # flight deck glazing: front panes are drawn in the front view, side panes in the side view
-        K = P['cockpit']; g = K['gap']
-        def rnd(poly, r=.045, k=5, sub=5):
+        K = P['cockpit']
+        def rnd(poly, rs, k=5, sub=5):
             poly = np.array(poly, float); out = []
             for i in range(len(poly)):
-                p, a, b = poly[i], poly[i-1], poly[(i+1) % len(poly)]; A = p+(a-p)/np.linalg.norm(a-p)*r; B = p+(b-p)/np.linalg.norm(b-p)*r
+                p, a, b = poly[i], poly[i-1], poly[(i+1) % len(poly)]; r = rs[i]; r2 = rs[(i+1) % len(poly)]; A = p+(a-p)/np.linalg.norm(a-p)*r; B = p+(b-p)/np.linalg.norm(b-p)*r
                 out += [(1-q)**2*A+2*q*(1-q)*p+q*q*B for q in np.linspace(0, 1, k)]
-                C = b+(p-b)/np.linalg.norm(p-b)*r; out += [B+(C-B)*q for q in np.linspace(0, 1, sub+2)[1:-1]]
+                C = b+(p-b)/np.linalg.norm(p-b)*r2; out += [B+(C-B)*q for q in np.linspace(0, 1, sub+2)[1:-1]]
             return np.array(out)
         def grow(q, d):
             a = np.roll(q, 1, 0); b = np.roll(q, -1, 0); t_ = b-a; nrm = np.stack([t_[:, 1], -t_[:, 0]], 1); nrm /= np.linalg.norm(nrm, axis=1)[:, None]; 
             if ((q-q.mean(0))*nrm).sum() < 0: nrm = -nrm
             return q+nrm*d
-        fr = K['front']; sl, sh = float(c.s_front(*fr[1])), float(c.s_front(*fr[2])); w1, zl, zh = K['s1']; w2, zl2, zh2 = K['s2']
-        s1 = [(sl+g, zl), (sl+g+w1, zl+.02), (sl+g+w1+K['lean']*.6, zh), (sh+g, zh)]
-        b0 = s1[1][0]+g*.9; b1 = s1[2][0]+g*.9; s2 = [(b0, zl+.03), (b0+w2, zl2+.03), (b0+w2-.02, lerp(zl2, zh2, .5)), (b1+w2-K['cut'], zh2), (b1, zh-.01)]
-        c.ck_end = b0+w2
+        fr, s1, s2 = K['front'], K['s1'], K['s2']
         for sg in (-1, 1):
             def mf(q, off, sg=sg):
                 x = np.maximum(q[:, 0], .004); s = c.s_front(x, q[:, 1]); T, B, Wd = c.top(s), c.bot(s), c.hw(s); th = np.arctan2(x/Wd, (q[:, 1]-(T+B)/2)/((T-B)/2)); return c.fus(s, sg*th, off)
             ms = lambda q, off, sg=sg: c.fus(q[:, 0], sg*c.th_at(q[:, 0], q[:, 1]), off)
             for k, (poly, mp) in enumerate(((fr, mf), (s1, ms), (s2, ms))):
-                q = rnd(poly); e1, e2 = grow(q, .016), grow(q, .046); c.patch(o, q, mp, 'glass', .006, 7, (k/3+.003, .005, 1/3-.006, .49)); c.ring(o, q, e1, mp, 'seal', .010); c.ring(o, e1, e2, mp, 'frame', .012)
+                q = rnd(poly, K['r'][k]); e1, e2 = grow(q, .020), grow(q, .048); c.patch(o, q, mp, 'glass', .006, 7, (k/3+.003, .005, 1/3-.006, .49)); c.ring(o, q, e1, mp, 'seal', .010); c.ring(o, e1, e2, mp, K['frame'], .012 if K['frame'] == 'frame' else .008)
                 for t_ in range(0, len(e1), 3):  # retaining screws
                     v = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0125)[0]; n_ = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0165)[0]; tube(o, v, n_, .006, 'seal', n=6)
             # wiper parked along the lower edge, following the glass
-            t_ = np.linspace(0, 1, 7); xz = np.stack([lerp(.13, .70, t_), lerp(fr[0][1]+.035, fr[1][1]+.075, t_)], 1); w_ = mf(xz, .022)
+            t_ = np.linspace(.06, .74, 9); xz = np.stack([lerp(fr[0][0], fr[1][0], t_), lerp(fr[0][1], fr[1][1], t_)+K['wiper']+(.10*t_ if K['wiper'] > 0 else 0)], 1); w_ = mf(xz, .022)
             for a, b in zip(w_[:-1], w_[1:]): tube(o, a, b, .008, 'dark', n=6)
-            arm = mf(np.array([[.30, lerp(fr[0][1], fr[1][1], .3)-.075], [.42, lerp(fr[0][1], fr[1][1], .47)+.06]]), .034); tube(o, arm[0], arm[1], .011, 'dark', n=6)
+            arm = mf(np.array([[lerp(fr[0][0], fr[1][0], q), lerp(fr[0][1], fr[1][1], q)+dz] for q, dz in ((.10, -.045), (.40, K['wiper']+.012+(.04 if K['wiper'] > 0 else 0)))]), .032); tube(o, arm[0], arm[1], .011, 'dark', n=6)
 
     # ------------------------------------------------ wing
     def wingdef(c):
@@ -443,7 +442,7 @@ class Craft:
         t = mix(t, col(20, 23, 27), rrect(.50, .40, .30, .62, .10)); t = mix(t, col(27, 31, 35), rrect(.50, .72, .20, .20, .07)); t = mix(t, col(9, 10, 12), 1-smooth(.20, .23, v+.05*np.cos(u*3))); t = mix(t, col(34, 38, 40), np.exp(-((v+.05*np.cos(u*3)-.235)/.008)**2)); t = mix(t, col(46, 58, 56), rrect(.62, .90, .42, .10, .02)*.7); F0 = t
         t = base.copy(); t = mix(t, col(88, 105, 113), rrect(.52, .60, .62, .52, .06, .04)*.75); t = mix(t, col(19, 22, 26), rrect(.70, .34, .30, .74, .09)); t = mix(t, col(24, 27, 31), rrect(.70, .74, .19, .20, .06)); t = mix(t, col(12, 13, 15), 1-smooth(.12, .14, v)); F1 = mix(t, col(30, 33, 36), rrect(.97, .5, .05, 1.1, .01))
         t = base.copy(); t = mix(t, col(64, 77, 84), rrect(.40, .60, .50, .46, .06, .05)*.7); t = mix(t, col(20, 23, 27), rrect(.12, .38, .26, .80, .08)); F2 = mix(t, col(12, 13, 15), 1-smooth(.12, .14, v))
-        for k, t in enumerate((F0, F1, F2)): A[:512, k*512:(k+1)*512] = t*(1-.35*smooth(.8, 1, v))[..., None]
+        for k, t in enumerate((F0, F1, F2)): A[:512, k*512:(k+1)*512] = t*c.P['cockpit']['tint'][k]*(1-.35*smooth(.8, 1, v))[..., None]
         save(np.stack([gaussian_filter(A[..., i], .6) for i in range(3)], -1), 'panes.jpg')
 
     def textures(c, out, w=4096):
@@ -452,7 +451,7 @@ class Craft:
         def line(d, wd, dark, depth=1.):  # d: signed distance field in metres
             nonlocal img, hgt; k = np.clip((wd/2+px*.7-np.abs(d))/(px*1.4), 0, 1); img = img*(1-k*dark); hgt = hgt-k*depth
         ring_s = [x for x in np.arange(7.0, Lf-1.5, 2.54)]
-        for q in [1.22 if P['mg']['doors'] else 1.3]+ring_s: line(s-q, .008, .16, .5)
+        for q in [P['cockpit']['radome']]+ring_s: line(s-q, .008, .16, .5)
         for a in (0, 38, 74, 118, 150): line(np.where(s > 6.5, (np.abs(th)-a*D2R)*rz, 9), .008, .13, .5)
         rr = lambda s0, z0, w_, h_, r: (lambda q, t: np.minimum(np.maximum(q, t), 0)+np.hypot(np.maximum(q, 0), np.maximum(t, 0))-r)(np.abs(s-s0)-w_/2+r, np.abs((np.abs(th)-float(c.th_at(s0, z0)))*rz)-h_/2+r)
         for d in P['doors']:
@@ -502,6 +501,9 @@ def build(name, out):
         V = conv(np.vstack(o.v))-(piv := conv(o.pivot) if np.any(o.pivot) else np.zeros(3)); me = bpy.data.meshes.new(o.name); me.from_pydata(V.tolist(), [], [q[::-1] for q in o.f]); names = sorted(set(o.m))
         for m in names: me.materials.append(mats[m])
         me.polygons.foreach_set('material_index', [names.index(m) for m in o.m]); me.polygons.foreach_set('use_smooth', [not f for f in o.flat]); uv = np.vstack(o.uv); l = me.uv_layers.new(name='UV'); idx = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', idx); l.data.foreach_set('uv', uv[idx].ravel()); me.update(); me.validate()
+        if o.name == 'body':  # weld the nose tip so that it shades smoothly
+            import bmesh
+            bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.co.y > L/2-1e-4], dist=.001); bm.to_mesh(me); bm.free()
         ob = bpy.data.objects.new(o.name, me); bpy.context.scene.collection.objects.link(ob); ob.parent = root; ob.location = piv.tolist(); tris += sum(len(q)-2 for q in o.f)
         if hasattr(o, 'axis'): a = np.array([o.axis[0], -o.axis[1], o.axis[2]]); a /= np.linalg.norm(a); ob['axis'] = [float(a[0]), float(a[2]), float(-a[1])]  # in glTF coordinates
     P = c.P; root['L'] = L; root['Hc'] = P['Hc']; print(name, 'triangles', tris, 'objects', len(c.objs))
