@@ -245,7 +245,7 @@ window.View3D={create(api,host){
 
  // ---------- aircraft (detailed models from models3d.js) ----------
  const acMat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:55,specular:0x555555,side:THREE.DoubleSide});
- const CACHE={};
+ const CACHE={};if(window.ACGLB)ACGLB.setup(renderer);
  // generic airline colour schemes (colours only, no logos or lettering)
  const LIV={SWR:{eng:0xd9dde1},EDW:{fin:'root',tail2:0xffffff,eng:0xb8202c},OAW:{fin:'band',tail2:0xffffff,eng:0x7a1430},DLH:{eng:0x0b2240,belly:0xd5d9de},CLH:{eng:0x0b2240},
   AUA:{fin:'top',tail2:0xffffff,eng:0xe30613},BAW:{fin:'band',tail2:0xc8102e,belly:0x1f3d7a,eng:0x1f3d7a},EZY:{eng:0xff6600,line:0xff6600},AFR:{fin:'band',tail2:0xd22630,eng:0xffffff},
@@ -258,7 +258,7 @@ window.View3D={create(api,host){
   const g=merge(list);CACHE[k]={geo:g,parts:p};return CACHE[k]}
  const AC3=new Map();
  function makeSprite(color,size){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);return s}
- function build3(a){const liv=livFor(a),col=liv.tail;const hi=staticGeo(a.type,liv,!a.act,false,a.al.c),lo=staticGeo(a.type,liv,true,true,a.al.c);const p=hi.parts,I=p.info;
+ function build3(a){const liv=livFor(a),col=liv.tail;const glb=window.ACGLB&&ACGLB.make(a.type,liv,a.al.c,a.act);if(glb)return build3glb(a,liv,glb);const hi=staticGeo(a.type,liv,!a.act,false,a.al.c),lo=staticGeo(a.type,liv,true,true,a.al.c);const p=hi.parts,I=p.info;
   const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);
   let mesh;
   if(a.act){mesh=new THREE.Mesh(hi.geo,acMat);mesh.castShadow=true;mesh.receiveShadow=true;body.add(mesh);const ml=new THREE.Mesh(staticGeo(a.type,liv,false,true,a.al.c).geo,acMat);ml.castShadow=true;ml.visible=false;body.add(ml);mesh.userData.lo=ml}
@@ -266,12 +266,19 @@ window.View3D={create(api,host){
   const o={a,root,pitch,body,mesh,detailed:false,I,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
   if(a.act)addDetail(o,p,col);
   scene.add(root);AC3.set(a,o);return o}
- function addDetail(o,p,col){const I=p.info;o.detailed=true;
+ // Blender model (aircraft-glb.js) close up, the simple mesh from models3d.js far away
+ function build3glb(a,liv,glb){const lo=staticGeo(a.type,liv,!a.act,true,a.al.c),I=lo.parts.info;const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);
+  const ml=new THREE.Mesh(lo.geo,acMat);ml.castShadow=true;let mesh;
+  if(a.act){mesh=glb.mesh;body.add(mesh);ml.visible=false;body.add(ml);mesh.userData.lo=ml}
+  else{mesh=new THREE.LOD();mesh.addLevel(glb.mesh,0);mesh.addLevel(ml,110+a.T.L*2.2);body.add(mesh)}
+  const o={a,root,pitch,body,mesh,detailed:false,I,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
+  if(a.act){o.detailed=true;o.gears=glb.gears;o.flaps=glb.flaps;o.spoils=glb.spoils;o.bay=glb.bay;if(o.bay)body.add(o.bay);for(const q of[...o.gears,...o.flaps,...o.spoils])body.add(q.G);addLights(o)}
+  scene.add(root);AC3.set(a,o);return o}
+ function addDetail(o,p,col){o.detailed=true;
   o.gears=p.gears.map(g=>{const G=new THREE.Group();G.position.set(...g.pivot);const m=new THREE.Mesh(merge(g.geos),acMat);m.castShadow=true;G.add(m);o.body.add(G);return{G,axis:g.axis,dir:g.dir}});
   const hinge=f=>{const G=new THREE.Group();G.position.set(...f.pos);const m=new THREE.Mesh(f.geo,acMat);m.castShadow=true;G.add(m);o.body.add(G);return{G,axis:f.axis}};
-  o.flaps=p.flaps.map(hinge);o.spoils=p.spoils.map(hinge);
-  // lights
-  const Lp=I.lights;o.L={navL:makeSprite(0xff2020,3),navR:makeSprite(0x20ff50,3),bcnT:makeSprite(0xff2020,4),bcnB:makeSprite(0xff2020,4),strL:makeSprite(0xffffff,7),strR:makeSprite(0xffffff,7),strT:makeSprite(0xffffff,5),landL:makeSprite(0xfff6e0,2.2),landR:makeSprite(0xfff6e0,2.2)};
+  o.flaps=p.flaps.map(hinge);o.spoils=p.spoils.map(hinge);addLights(o)}
+ function addLights(o){const I=o.I;const Lp=I.lights;o.L={navL:makeSprite(0xff2020,3),navR:makeSprite(0x20ff50,3),bcnT:makeSprite(0xff2020,4),bcnB:makeSprite(0xff2020,4),strL:makeSprite(0xffffff,7),strR:makeSprite(0xffffff,7),strT:makeSprite(0xffffff,5),landL:makeSprite(0xfff6e0,2.2),landR:makeSprite(0xfff6e0,2.2)};
   const put=(s,p)=>{s.position.set(p[0],p[1],p[2]);o.body.add(s)};put(o.L.navL,Lp.navL);put(o.L.navR,Lp.navR);put(o.L.bcnT,Lp.bcnT);put(o.L.bcnB,Lp.bcnB);put(o.L.strL,Lp.navL);put(o.L.strR,Lp.navR);put(o.L.strT,Lp.tail);put(o.L.landL,[-Lp.land[0],Lp.land[1],Lp.land[2]]);put(o.L.landR,Lp.land)}
  function upgrade(o){// parked -> active: rebuild with movable parts
   scene.remove(o.root);AC3.delete(o.a);return build3(o.a)}
@@ -344,7 +351,7 @@ window.View3D={create(api,host){
    // place
    const alt=a.alt*0.3048;o.root.position.set(a.x,alt,a.y);o.root.rotation.set(0,-a.h*D2R,0);
    const pz=o.I.gearMainZ;o.pitch.position.set(0,0,pz);o.body.position.set(0,0,-pz);o.pitch.rotation.set(S.pitch*D2R,0,S.bank*D2R,'YXZ');
-   if(o.detailed){const far=camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}
+   if(o.detailed){const far=camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}if(o.bay)o.bay.visible=g>0.02;
     for(const f of o.flaps)f.G.quaternion.setFromAxisAngle(f.axis,S.flap*D2R);for(const f of o.spoils)f.G.quaternion.setFromAxisAngle(f.axis,-S.spoil*45*D2R);
     const on=a.act&&st!=='parked'&&st!=='atStand';const L=o.L,tt=t+a.id*0.37;
     L.navL.visible=L.navR.visible=on;L.bcnT.visible=L.bcnB.visible=on&&(tt%1)<0.12;
