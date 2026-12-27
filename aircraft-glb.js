@@ -51,5 +51,5 @@ function make(type,liv,key,active){if(!SRC[type]||!env)return null;const p=prepa
   if(m.name.startsWith('gear')){const nose=m.name==='gearNose';out.gears.push({G,axis:nose||/^gear(Body|Centre)/.test(m.name)?'x':'z',dir:nose?1:/^gear(Body|Centre)/.test(m.name)?-1:m.name.endsWith('L')?1:-1})}
   else (m.name.startsWith('flap')?out.flaps:out.spoils).push({G,axis:m.axis})}
  return out}
-window.ACGLB={load,want,setup,make,has:t=>!!SRC[t]};
+window.ACGLB={env:()=>env,load,want,setup,make,has:t=>!!SRC[t]};
 })();

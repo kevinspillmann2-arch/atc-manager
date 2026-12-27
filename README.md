@@ -4,7 +4,7 @@ Tower-Simulator für den Flughafen Zürich (LSZH): Pushback, Rollen über die ec
 
 **Jetzt spielen:** https://kevinspillmann2-arch.github.io/atc-manager/
 
-Spracherkennung: Chrome oder Edge. Kartendaten: X-Plane Scenery Gateway (Community-Daten LSZH).
+Spracherkennung: Chrome oder Edge. Kartendaten: X-Plane Scenery Gateway (Community-Daten LSZH). 3D-Gebäude, Gelände und Luftbilder: © swisstopo.
 
 ## Als App installieren
 

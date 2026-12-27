@@ -54,7 +54,7 @@ window.View3D={create(api,host){
    const p=[[Math.cos(a0)*r0,0,Math.sin(a0)*r0],[Math.cos(a1)*r1,0,Math.sin(a1)*r1],[Math.cos(a1)*(r1+3000),h1,Math.sin(a1)*(r1+3000)],[Math.cos(a0)*(r0+3000),h0,Math.sin(a0)*(r0+3000)],[Math.cos(a1)*(r1+9000),0,Math.sin(a1)*(r1+9000)],[Math.cos(a0)*(r0+9000),0,Math.sin(a0)*(r0+9000)]];
    for(const t of[[0,1,2],[0,2,3],[3,2,4],[3,4,5]])for(const k of t){pos.push(...p[k]);const c=p[k][1]>0?[0.42,0.5,0.4]:[0.52,0.58,0.42];col.push(...c)}}
   g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
-  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.position.set(MX+MW/2,0,MY+MH/2);scene.add(m)}
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.position.set(MX+MW/2,0,MY+MH/2);scene.add(m);outer.userData.hills=m}
  // ---------- ground detail: tiling noise blended into the map colours (asphalt grain, grass tufts, large-scale variation) ----------
  const noiseTex=(()=>{const N=512,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');const im=x.createImageData(N,N);
   const H=(i,j,s)=>{const v=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return v-Math.floor(v)};
@@ -79,8 +79,11 @@ window.View3D={create(api,host){
     diffuseColor.rgb=c*f;diffuseColor.rgb+=green*vec3(0.03,0.04,0.0)*(pm-0.5);}`)};return mat}
  // outer countryside: grass with the same detail
  outer.material=withDetail(new THREE.MeshLambertMaterial({color:new THREE.Color(0x8b9a5f)}));
+ // the real airport (airport3d.js); if it cannot be loaded, the simple map and buildings below are used
+ if(window.ACGLB)ACGLB.setup(renderer);
+ const airport=window.Airport3D?Airport3D.create({scene,renderer,noise:noiseTex,status,big:(navigator.deviceMemory||8)>=8&&renderer.capabilities.maxTextureSize>=8192&&!/Android|iPhone|iPad/.test(navigator.userAgent)}).then(g=>{outer.visible=false;outer.userData.hills.visible=false;ready.ground=true;const q=document.createElement('div');q.textContent='Geodaten © swisstopo';q.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:1px;white-space:nowrap;font:10px Arial,sans-serif;color:#fff;opacity:.75;text-shadow:0 1px 2px #000;pointer-events:none;z-index:2';host.appendChild(q);return g}).catch(e=>{console.warn('Echter Flughafen nicht geladen, einfache Version wird benutzt',e);return null}):Promise.resolve(null);
  // map texture (2D map without buildings) + a sharper texture for the airport core
- (async()=>{try{status('Karte wird gerendert …');const txt=await fetch(api.svgUrl).then(r=>r.text());const doc=new DOMParser().parseFromString(txt,'image/svg+xml');
+ (async()=>{if(await airport)return;try{status('Karte wird gerendert …');const txt=await fetch(api.svgUrl).then(r=>r.text());const doc=new DOMParser().parseFromString(txt,'image/svg+xml');
   doc.querySelectorAll('g.sh,g.bd,g.fn,g.lts,.jw').forEach(e=>e.remove());doc.querySelectorAll('.twr').forEach(e=>e.parentNode&&e.parentNode.remove());
   const maxT=renderer.capabilities.maxTextureSize;const big=(navigator.deviceMemory||8)>=8&&maxT>=8192;
   const svg=doc.documentElement;
@@ -105,7 +108,7 @@ window.View3D={create(api,host){
  // ---------- buildings, tower, windsocks, PAPI ----------
  const BCOL={term:[0xc9cdd0,0x8c9eac],glass:[0xb5bec5,0x6f8ba2],office:[0xbfc2c5,0xc9c2b2],ware:[0xd9d5ca,0xc9c1b0],util:[0xc9c4ba,0xb6ae9f],util_red:[0xc45a4f,0xb04d43],park:[0x9c9ea0,0x8b8d8f],hangar_alu:[0xc9cdd1,0xaeb4ba],hangar_beige:[0xdcd6c9,0xcbc2ad],hangar_white:[0xe8eaec,0xd5d8db],hangar_blue:[0x86a0b9,0x6d87a1]};
  const socks=[];const papis=[];
- fetch(api.worldUrl).then(r=>r.json()).then(W3=>{
+ fetch(api.worldUrl).then(r=>r.json()).then(async W3=>{const real=await airport;
   // ----- facade textures (procedural, tiled in metres) -----
   const mkTex=(w,h,draw,mW,mH)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.repeat.set(1/mW,1/mH);return t};
   const rnd=(a)=>{const x=Math.sin(a*91.7)*43758.5;return x-Math.floor(x)};
@@ -133,7 +136,7 @@ window.View3D={create(api,host){
   const walls={},roofs={},extra=[];
   const pushG=(dict,k,g)=>{(dict[k]=dict[k]||[]).push(g)};
   const slice=(g,grp)=>{const o=new THREE.BufferGeometry();for(const a of['position','normal','uv']){const A=g.attributes[a],sz=A.itemSize;o.setAttribute(a,new THREE.BufferAttribute(A.array.slice(grp.start*sz,(grp.start+grp.count)*sz),sz))}return o};
-  W3.b.forEach(([cat,hgt,f],idx)=>{if(idx===AIRSIDE)return;const st=styleOf(idx,cat,f);
+  (real?[]:W3.b).forEach(([cat,hgt,f],idx)=>{if(idx===AIRSIDE)return;const st=styleOf(idx,cat,f);
    const s=new THREE.Shape();for(let i=0;i<f.length;i+=2){const x=f[i],y=-f[i+1];if(i===0)s.moveTo(x,y);else s.lineTo(x,y)}
    let g;try{g=new THREE.ExtrudeGeometry(s,{depth:hgt,bevelEnabled:false})}catch(e){return}g.rotateX(-Math.PI/2);
    if(CIRCLE.has(idx)){// inclined outer facade of The Circle: top edge leans outwards (up to ~15 m)
@@ -147,7 +150,7 @@ window.View3D={create(api,host){
     if(best){const[ax,ay,bx,by,L,nx,ny]=best;const w=L*0.86,hd=hgt*0.78;const pg=new THREE.PlaneGeometry(w,hd);const m=new THREE.Mesh(pg,new THREE.MeshLambertMaterial({map:TX.door.clone(),side:THREE.DoubleSide}));m.material.map.needsUpdate=true;m.material.map.repeat.set(w/10,1);
      m.position.set((ax+bx)/2+nx*0.15,hd/2,(ay+by)/2+ny*0.15);m.rotation.y=Math.atan2(nx,ny);extra.push(m)}}});
   // Airside Center: 250 m long glass hall under a curved steel roof, 25 m high
-  {const f=W3.b[AIRSIDE][2];const n=f.length/2;let cx=0,cy=0;for(let i=0;i<n;i++){cx+=f[i*2];cy+=f[i*2+1]}cx/=n;cy/=n;
+  if(!real){const f=W3.b[AIRSIDE][2];const n=f.length/2;let cx=0,cy=0;for(let i=0;i<n;i++){cx+=f[i*2];cy+=f[i*2+1]}cx/=n;cy/=n;
    let sxx=0,syy=0,sxy=0;for(let i=0;i<n;i++){const dx=f[i*2]-cx,dy=f[i*2+1]-cy;sxx+=dx*dx;syy+=dy*dy;sxy+=dx*dy}const ang=0.5*Math.atan2(2*sxy,sxx-syy);const ux=Math.cos(ang),uy=Math.sin(ang),vx=-uy,vy=ux;
    let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(let i=0;i<n;i++){const dx=f[i*2]-cx,dy=f[i*2+1]-cy;const a=dx*ux+dy*uy,b=dx*vx+dy*vy;a0=Math.min(a0,a);a1=Math.max(a1,a);b0=Math.min(b0,b);b1=Math.max(b1,b)}
    const Lh=Math.max(a1-a0,240),Wd=Math.max(b1-b0,44),bm=(b0+b1)/2,am=(a0+a1)/2;const H0=15,H1=25,ov=3.5;
@@ -178,7 +181,7 @@ window.View3D={create(api,host){
   const cab=new THREE.Mesh(new THREE.CylinderGeometry(7.6,6.6,5,12),glass);cab.position.y=th-2.5;
   const roof=new THREE.Mesh(new THREE.CylinderGeometry(6,8.2,1.2,12),conc);roof.position.y=th+0.6;
   const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.15,9,6),new THREE.MeshLambertMaterial({color:0xc03030}));mast.position.set(2,th+5,0);
-  for(const m of[shaft,base,floor,cab,roof,mast]){m.castShadow=true;m.receiveShadow=true;tw.add(m)}scene.add(tw);towerG=tw;api.tower=[tx,ty,th];
+  for(const m of[shaft,base,floor,cab,roof,mast]){m.castShadow=true;m.receiveShadow=true;tw.add(m)}if(real){api.tower=[739.8,473.5,44.4];towerG=real.userData.cab}/* the real tower is part of the building model */else{scene.add(tw);towerG=tw;api.tower=[tx,ty,th]}
   // windsocks (wind 140° → sock points to 320°)
   for(const[sx,sy]of W3.socks){const g=new THREE.Group();g.position.set(sx,0,sy);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,6,6),new THREE.MeshLambertMaterial({color:0xdedede}));pole.position.y=3;g.add(pole);
    const sock=new THREE.Group();sock.position.y=5.8;const cg=new THREE.CylinderGeometry(0.45,0.2,3.6,12,5,true);cg.rotateZ(-Math.PI/2);cg.translate(1.8,0,0);
@@ -211,7 +214,7 @@ window.View3D={create(api,host){
   // taxiway centreline lights (green) along the taxi network
   for(const e of api.Ed){if(e.rw)continue;const a=api.Nn[e.a],b=api.Nn[e.b],L=e.len;for(let s=0;s<L;s+=30){const t=s/L;add(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,0x2bff6a,0.1)}}}
  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.Float32BufferAttribute(lightPts,3));lg.setAttribute('color',new THREE.Float32BufferAttribute(lightCol,3));
- const lmat=new THREE.PointsMaterial({size:3,opacity:0.75,sizeAttenuation:false,map:glow,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:true});
+ const lmat=new THREE.PointsMaterial({size:2.4,opacity:0.38,sizeAttenuation:false,map:glow,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:true});
  scene.add(new THREE.Points(lg,lmat));
  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.Float32BufferAttribute(rabbit.flatMap(r=>[r[0],r[2],r[1]]),3));const rcol=new Float32Array(rabbit.length*3);rg.setAttribute('color',new THREE.BufferAttribute(rcol,3));
  const rpts=new THREE.Points(rg,new THREE.PointsMaterial({size:11,sizeAttenuation:false,map:glow,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));scene.add(rpts);
@@ -245,7 +248,7 @@ window.View3D={create(api,host){
 
  // ---------- aircraft (detailed models from models3d.js) ----------
  const acMat=new THREE.MeshPhongMaterial({vertexColors:true,shininess:55,specular:0x555555,side:THREE.DoubleSide});
- const CACHE={};if(window.ACGLB)ACGLB.setup(renderer);
+ const CACHE={};
  // generic airline colour schemes (colours only, no logos or lettering)
  const LIV={SWR:{eng:0xd9dde1},EDW:{fin:'root',tail2:0xffffff,eng:0xb8202c},OAW:{fin:'band',tail2:0xffffff,eng:0x7a1430},DLH:{eng:0x0b2240,belly:0xd5d9de},CLH:{eng:0x0b2240},
   AUA:{fin:'top',tail2:0xffffff,eng:0xe30613},BAW:{fin:'band',tail2:0xc8102e,belly:0x1f3d7a,eng:0x1f3d7a},EZY:{eng:0xff6600,line:0xff6600},AFR:{fin:'band',tail2:0xd22630,eng:0xffffff},
