@@ -16,7 +16,7 @@ function pen(x,flip){return{x,flip,fill(c){x.fillStyle=c;return this},rect(a,b,w
 const cross=(p,a,b,r,c)=>{const t=r*.32;p.rect(a-r,b-t,2*r,2*t,c);p.rect(a-t,b-r,2*t,2*r,c)};
 /* one entry per airline. body(p,g): g.L length, g.R radius, g.f0/f1 fin root; fin(p,f): f.h height, f.at(chord,height) point, f.w(height) chord */
 const A={
-SWR:{eng:'#f1f3f4',wl:'#d5001c',body(p,g){p.text('SWISS',g.L*.155,-.36*g.R,.86*g.R,'#d5001c',{sx:1.12,st:3})},
+SWR:{eng:'#f1f3f4',wl:'#d5001c',body(p,g){p.text('SWISS',/^BCS/.test(g.t)?6.45:g.L*.155,-.36*g.R,.86*g.R,'#d5001c',{sx:1.12,st:3})},
  fin(p,f){p.band(.17,.865,'#d5001c');const[a,b]=f.at(.54,.53);cross(p,a,b,.165*f.h,'#fff')}},
 EDW:{eng:'#f1f3f4',wl:'#e2231a',body(p,g){const s=g.L,q=g.R*1.6;p.path([[-1,-q*1.1],[s*.075,-q*1.1],[s*.115,-g.R*.5,s*.13,0],[s*.16,g.R*.75,s*.235,q]].concat([[-1,q]]),'#e2231a');
   const w=p.text('edelweiss',s*.235,-.52*g.R,.98*g.R,'#1f3f94',{w:800,sx:1.10,st:4});p.text('Switzerland',s*.235,-.95*g.R,.2*g.R,'#e2231a',{it:1,w:400,f:SERIF});flower(p,s*.105,.62*g.R,.2*g.R,'#fff')},

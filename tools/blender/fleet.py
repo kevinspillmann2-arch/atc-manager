@@ -47,17 +47,17 @@ def make(name, A320):
         pts.append((s, top, N['tip']-(R+N['tip'])*g(u, N['pb']), Rw*g(u, N['ps'])))
     Lf = L-(.0 if fam not in ('crj', 'b767', 'ejet') else .9); tl = B['tail']['l']; tail = [(Lf-tl*(1-f), R*a, R*b, Rw*c) for f, a, b, c in TAIL]
     m = ME.M.get(name)
-    if m: Hc = m['Hc']
+    if m: Hc = m.get('Hc', Hc)
     # wing: leading edge sweep and position (main gear leg at 73 % of the local chord)
     x0, b = Rw, W['bt']; d1 = (b-x0)*W['k']; d2 = b-x0-d1; tn = lambda a: math.tan(math.radians(a)); tLE = (tn(W['sw'])-.25*(W['ct']-W['cr']-d1*tn(W['tei']))/d2)/(1+.25*d1/d2); xk = x0+d1; tek = d1*tn(W['tei'])
     gx = G['tr']/2; f = max(0, gx-x0)/d1; ch = lerp(W['cr'], W['cr']+tek-d1*tLE, f); le = G['nz']+G['wb']-.73*ch-max(0, gx-x0)*tLE; q = lambda x: x0+(x-1.975)/(17.05-1.975)*(b-x0)
-    if m: w_ = {}; ME.wing(m, w_); le, x0, cr_, xk, tek, b, ct_ = (w_[k] for k in ('le', 'x0', 'cr', 'xk', 'tek', 'b', 'ct')); W = dict(W, cr=cr_, ct=ct_, bt=b); tLE = math.tan(math.radians(w_['sw']))
+    if m and 'wing' in m: w_ = {}; ME.wing(m, w_); le, x0, cr_, xk, tek, b, ct_ = (w_[k] for k in ('le', 'x0', 'cr', 'xk', 'tek', 'b', 'ct')); W = dict(W, cr=cr_, ct=ct_, bt=b); tLE = math.tan(math.radians(w_['sw']))
     if tip == 'raked': ext = B['S']/2-b; r = 4.; a = 16; h = r*(1-math.cos(math.radians(a)))+max(.02, (ext/.93-r*math.sin(math.radians(a))))*tn(a); tip = dict(h=h, r=r, ang=a, c=.22, sw=54, grey=True)
     if tip == 'fence': tip = dict(h=.25, r=.6, ang=30, c=.7, sw=40, grey=True, fence=(1.35, 1.0))
     z = W['y']*R; ld = lambda x: le+(x-x0)*tLE; base = {'a': 2.37, 'n': 2.53, 'long': 2.37}[ek]; kk = E['d']/base; cl = {'A388': 1.9, 'A343': 1.05, 'B77W': .95}.get(name, E['cl'])
     if E.get('rear'): engs = [dict(x=Rw+E['d']/2+.42, s=E['rear']['z']-.9, z=Hc+E['rear']['y']*R, rear=True)]
     else: engs = [dict(x=x, s=ld(x)-(3.35 if ek != 'long' else 3.0)*kk, z=cl+E['d']/2+(x-E['x'][0])*tn(W['dih'])) for x in E['x']]
-    if m: engs = [dict(x=x, s=s, z=Hc+z, d=d, rear=bool(E.get('rear'))) for s, x, z, d in m['eng']]
+    if m and 'eng' in m: engs = [dict(x=x, s=s, z=Hc+z, d=d, rear=bool(E.get('rear'))) for s, x, z, d in m['eng']]
     # tail surfaces
     topz = R*.97+Hc; vh = B['H']-topz; te = V.get('te', .4); fle = L-te-V['ct']-vh*tn(V['sw']); tee = H.get('tee')
     hx = .45*R; hle = L-H['z']+hx*tn(H['sw']); u = np.interp(hle+H['c']*.4, [p[0] for p in tail], [(p[1]+p[2])/2 for p in tail])
@@ -85,6 +85,8 @@ def make(name, A320):
 
 def apply(P, name, m, B, wide):
     if 'prof' in m: q = ME.profile(name, B['W']); P.update(nose=q['nose'], tail=q['tail'], tip=q['tip'], Lf=q['Lf'])
+    if 'top' in m: P.update(ME.outline(m, B['W']))
+    if 'cabin' in m: d, a, z = m['cabin']; P['doors'][0] = (d,)+tuple(P['doors'][0][1:]); P['win']['rows'][0].update(a=a, z=z)
     if 'H' in m: P['H'] = m['H']
     if 'fin' in m:
         f = ME.fin(m, B['Hf']/4.1); P['fin'].update(f); x, a, b, sl, half, ct = m['stab']; z = np.interp(a+(b-a)*.4, [t[0] for t in P['tail']], [(t[1]+t[2])/2 for t in P['tail']])+.05*B['Hf']

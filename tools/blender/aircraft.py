@@ -58,7 +58,7 @@ import fleet; fleet.add_all(SPEC)
 MATS = {  # base colour (linear-ish sRGB), metallic, roughness, clearcoat
  'body':((.86,.87,.88),0,.28,.6),'tail':((.62,.02,.05),0,.28,.35),'engine':((.86,.87,.88),0,.28,.6),'winglet':((.62,.02,.05),0,.26,.7),
  'wing':((.50,.53,.56),.0,.42,0),'slat':((.62,.64,.66),.85,.36,0),'lip':((.82,.83,.85),1,.16,0),'metal':((.42,.41,.40),1,.38,0),'hot':((.20,.185,.17),1,.45,0),
- 'glass':((.012,.016,.021),0,.05,0),'cabin':((.02,.025,.032),0,.08,0),'seal':((.10,.105,.11),0,.5,0),'frame':((.55,.57,.59),.3,.4,0),'mask':((.012,.013,.015),0,.12,0),'dark':((.018,.019,.021),0,.8,0),
+ 'glass':((.012,.016,.021),0,.05,0),'cabin':((.02,.025,.032),0,.08,0),'seal':((.10,.105,.11),0,.5,0),'frame':((.55,.57,.59),.3,.4,0),'mask':((.012,.013,.015),0,.55,.0),'dark':((.018,.019,.021),0,.8,0),
  'liner':((.30,.31,.33),.2,.55,0),'fan':((.085,.09,.10),.9,.30,0),'white':((.85,.85,.85),0,.35,0),'tyre':((.022,.022,.024),0,.82,0),'hub':((.60,.61,.62),.7,.38,0),
  'strut':((.60,.62,.63),.2,.42,0),'chrome':((.88,.88,.9),1,.08,0),'hyd':((.05,.05,.055),0,.5,0),'red':((.7,.01,.01),0,.2,0),'green':((.0,.45,.1),0,.2,0),'lamp':((.95,.95,.92),0,.08,0)}
 
@@ -233,9 +233,13 @@ class Craft:
         if 'rel' in K:  # family template: place the side panes behind the windscreen edge, sheared to its rake
             z0, hh = K['rel']; sb, st = (float(c.s_front(*fr[i])) for i in (1, 2)); pl = lambda Q: [(sb+d+f*(st-sb-K.get('shear', .59))*max(0, 1-d/1.3), z0+f*hh) for d, f in Q]
             s1, s2 = pl(s1), s2 and pl(s2)
+        fr = [tuple(p) for p in fr]; fr[0] = (fr[0][0], max(fr[0][1], fr[1][1]+.012*c.k))  # the lower edge must never drop towards the middle
+        for _ in range(8):  # ... and must not run out into a point on the nose: limit its sweep
+            if math.atan2(float(c.s_front(*fr[1]))-float(c.s_front(*fr[0])), fr[1][0]-fr[0][0]) < math.radians(29): break
+            fr[0] = (fr[0][0], fr[0][1]+.01*c.k)
         for sg in (-1, 1):
             def mf(q, off, sg=sg):
-                x = np.maximum(q[:, 0], .004); s = c.s_front(x, q[:, 1]); T, B, Wd = c.top(s), c.bot(s), c.hw(s); th = np.arctan2(x/Wd, (q[:, 1]-(T+B)/2)/((T-B)/2)); return c.fus(s, sg*th, off)
+                x = np.maximum(q[:, 0], 0.); s = c.s_front(x, q[:, 1]); T, B, Wd = c.top(s), c.bot(s), c.hw(s); th = np.arctan2(x/Wd, (q[:, 1]-(T+B)/2)/((T-B)/2)); return c.fus(s, sg*th, off)
             ms = lambda q, off, sg=sg: c.fus(q[:, 0], sg*c.th_at(q[:, 0], q[:, 1]), off)
             for k, (poly, mp) in enumerate(((fr, mf), (s1, ms), (s2, ms))):
                 if poly is None: continue
@@ -245,7 +249,7 @@ class Craft:
                 for t_ in range(0, len(e1), 3):  # retaining screws
                     v = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0125)[0]; n_ = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0165)[0]; tube(o, v, n_, .006, 'seal', n=6)
             # wiper parked along the lower edge, following the glass
-            t_ = np.linspace(.06, .74, 9); xz = np.stack([lerp(fr[0][0], fr[1][0], t_), lerp(fr[0][1], fr[1][1], t_)+K['wiper']+(.10*t_ if K['wiper'] > 0 else 0)], 1); w_ = mf(xz, .022)
+            t_ = np.linspace(.17, .78, 9); xz = np.stack([lerp(fr[0][0], fr[1][0], t_), lerp(fr[0][1], fr[1][1], t_)+.055*c.k+.08*t_], 1); w_ = mf(xz, .022)
             for a, b in zip(w_[:-1], w_[1:]): tube(o, a, b, .008, 'dark', n=6)
             arm = mf(np.array([[lerp(fr[0][0], fr[1][0], q), lerp(fr[0][1], fr[1][1], q)+dz] for q, dz in ((.10, -.045), (.40, K['wiper']+.012+(.04 if K['wiper'] > 0 else 0)))]), .032); tube(o, arm[0], arm[1], .011, 'dark', n=6)
 
