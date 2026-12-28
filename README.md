@@ -27,6 +27,8 @@ Das Spiel startet in 3D: Tower-Sicht aus der Kanzel (Fernglas-Zoom mit dem Mausr
 
 Unter **Einstellungen → Grafik** gibt es Ultra, Hoch, Mittel und Niedrig (ohne Effekte). *Automatisch* beginnt mit Hoch, auf Handys mit Niedrig, und geht eine Stufe zurück, wenn das Bild dauerhaft ruckelt. **Einstellungen → Auflösung** rechnet das Bild feiner als der Bildschirm (bis 200 %, höchstens rund 15 Millionen Bildpunkte). **Einstellungen → Wetter** wählt Schön, Wolkig, Regen, Gewitter, Nebel oder Wechselhaft. Das Wetter ändert Aussehen und ATIS, nicht den Verkehr.
 
+Der Boden kommt ohne Luftbild aus: `airport3d.js` rechnet Wiesen mit trockenen Stellen, Klee und Mähspuren und einen gebrauchten Belag mit Flickstellen, Flecken, Reifenspuren und bewachsenen Fugen. Rund um die Kamera stehen einzelne Grashalme, die sich im Wind bewegen (ab Stufe Mittel, nicht auf Handys).
+
 ## Neue Version veröffentlichen
 1. Dateien ändern, bei neuen Dateien im Hauptordner auch die Liste in `sw.js` ergänzen und dort die Nummer in `atc-v…` erhöhen.
 2. `node tools/version.js` aufrufen. Das schreibt `version.json`. **Ohne diesen Schritt bekommt das Windows-Programm kein Update.**

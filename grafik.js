@@ -64,7 +64,7 @@ void main(){float w=dep(vUv);vec4 s=vec4(0.);float k=0.;for(float i=-3.;i<=3.;i+
 const SSR=HEAD+`uniform sampler2D tNo;uniform float uN,uRain;
 float nz(vec2 p){return texture2D(tNo,p).g;}float nb(vec2 p){return texture2D(tNo,p).b;}
 void main(){float r0=rawD(vUv);gl_FragColor=vec4(0.);if(r0>.99999||uWet<.02)return;float w=exp2(r0*uL)-1.;vec3 v=ray(vUv)*w,p=uCam+v;
- float g=smoothstep(.16,.08,abs(p.y-.02));if(g<=0.||w>9000.)return;
+ float g=smoothstep(.11,.06,abs(p.y-.03));if(g<=0.||w>9000.)return;
  float far=smoothstep(350.,60.,w);float pd=smoothstep(.42,.6,nb(p.xz*.004)*.6+nz(p.xz*.013+.3)*.4);
  vec2 rp=vec2(nz(p.xz*.55+uT*.31)-nz(p.xz*.55-uT*.27+.5),nz(p.xz*.61-uT*.29)-nz(p.xz*.61+uT*.33+.2))*.05*far*(.25+uRain);
  vec3 I=normalize(v),n=normalize(vec3(rp.x,1.,rp.y)),R=reflect(I,n);R.y=abs(R.y);
@@ -98,7 +98,7 @@ void main(){gl_FragColor=vec4((s(0.,0.)*4.+(s(1.,0.)+s(-1.,0.)+s(0.,1.)+s(0.,-1.
 const COPY='precision highp float;uniform sampler2D tA;varying vec2 vUv;void main(){vec4 c=texture2D(tA,vUv);gl_FragColor=(c.r>=0.&&c.g>=0.&&c.b>=0.)?min(c,vec4(60.)):vec4(0.,0.,0.,1.);}';
 // ---------- final picture
 const FIN=HEAD+CLOUD+`uniform sampler2D tGI,tSSR,tCl,tB;uniform float uGI,uRe,uBl,uCS;
-const vec3 BRAY=vec3(5.8e-6,13.5e-6,30e-6);float gm(vec2 u){float q=rawD(u);return q>.99999?0.:smoothstep(.16,.08,abs(uCam.y+ray(u).y*(exp2(q*uL)-1.)-.02));}
+const vec3 BRAY=vec3(5.8e-6,13.5e-6,30e-6);float gm(vec2 u){float q=rawD(u);return q>.99999?0.:smoothstep(.11,.06,abs(uCam.y+ray(u).y*(exp2(q*uL)-1.)-.03));}
 void main(){vec3 c=clamp(texture2D(tC,vUv).rgb,vec3(0.),vec3(80.));float r=rawD(vUv);bool sky=r>.99999;float w=exp2(r*uL)-1.;vec3 v=ray(vUv),d=normalize(v);float dist=w*length(v);
  vec2 ct=1./vec2(textureSize(tCl,0));vec4 cl=(texture2D(tCl,vUv)*2.+texture2D(tCl,vUv+ct*vec2(.9,.35))+texture2D(tCl,vUv-ct*vec2(.9,.35))+texture2D(tCl,vUv+ct*vec2(-.35,.9))+texture2D(tCl,vUv-ct*vec2(-.35,.9)))/6.;
  if(sky){c=skyC(d);float m=dot(d,uSun);c+=vec3(1.,.86,.66)*uSunI*(26.*smoothstep(.99994,.99998,m)+.5*pow(max(m,0.),900.)+.16*pow(max(m,0.),28.));c=c*cl.a+cl.rgb;}
@@ -116,7 +116,7 @@ void main(){vec3 c=clamp(texture2D(tC,vUv).rgb,vec3(0.),vec3(80.));float r=rawD(
 const TAA=HEAD+`uniform sampler2D tA,tH;uniform vec3 oCam,oF,oX,oY;uniform float uKeep;
 vec3 tm(vec3 c){return c/(1.+max(c.r,max(c.g,c.b)));}vec3 it(vec3 c){return c/max(1.-max(c.r,max(c.g,c.b)),.004);}
 void main(){vec3 c=tm(texture2D(tA,vUv).rgb),m=c,q=c*c;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){if(x==0&&y==0)continue;vec3 s=tm(texture2D(tA,vUv+vec2(x,y)*uPx).rgb);m+=s;q+=s*s;}
- m/=9.;vec3 sd=sqrt(max(q/9.-m*m,0.))*1.15;float r=rawD(vUv),w=r>.99999?1e6:exp2(r*uL)-1.;vec3 v=uCam+ray(vUv)*w-oCam;float z=dot(v,oF);vec2 u=vec2(dot(v,oX)/dot(oX,oX),dot(v,oY)/dot(oY,oY))/z*.5+.5;
+ m/=9.;vec3 sd=sqrt(max(q/9.-m*m,0.))*.9;float r=rawD(vUv),w=r>.99999?1e6:exp2(r*uL)-1.;vec3 v=uCam+ray(vUv)*w-oCam;float z=dot(v,oF);vec2 u=vec2(dot(v,oX)/dot(oX,oX),dot(v,oY)/dot(oY,oY))/z*.5+.5;
  vec3 h=tm(texture2D(tH,u).rgb),h2=tm(texture2D(tH,vUv).rgb);/* a followed aircraft stands still in the picture */vec3 e=abs(h-m),e2=abs(h2-m);if(w<900.&&e2.r+e2.g+e2.b<(e.r+e.g+e.b)*.7)h=h2;
  float k=(z<=0.||u.x<0.||u.y<0.||u.x>1.||u.y>1.)?0.:uKeep;gl_FragColor=vec4(it(mix(c,clamp(h,m-sd,m+sd),k)),1.);}`;
 // ---------- exposure like a camera: average brightness of the picture, followed slowly
@@ -165,7 +165,7 @@ async function create({renderer,scene,camera,sunDir,noise,level}){const L=LEVEL[
    let src=main;bl.forEach((q,i)=>{mDown.uniforms.tA.value=src.texture;px(mDown,src);mDown.uniforms.uCut.value=i?0:1.7;pass(mDown,q);src=q});
    for(let i=4;i>=0;i--){mCopy.uniforms.tA.value=bl[i].texture;pass(mCopy,bu[i]);const f=i===4?bl[5]:bu[i+1];mUp.uniforms.tA.value=f.texture;px(mUp,f);pass(mUp,bu[i],true)}
    const f=mFin.uniforms;f.tC.value=main.texture;f.tGI.value=gi[0].texture;f.tSSR.value=ssr.texture;f.tCl.value=a.texture;f.tB.value=bu[0].texture;f.uRe.value=wet?1:0;px(mFin,main);pass(mFin,comp);
-   const i=n&1,D=Math.min(.2,Math.max(.001,t-last));last=t;px(mTaa,main);mTaa.uniforms.tA.value=comp.texture;mTaa.uniforms.tH.value=ta[1-i].texture;mTaa.uniforms.uKeep.value=n>1?lerp(.9,.55,Math.min(1,s.rain*1.4)):0;pass(mTaa,ta[i]);
+   const i=n&1,D=Math.min(.2,Math.max(.001,t-last));last=t;px(mTaa,main);mTaa.uniforms.tA.value=comp.texture;mTaa.uniforms.tH.value=ta[1-i].texture;mTaa.uniforms.uKeep.value=n>1?lerp(.87,.5,Math.min(1,s.rain*1.4)):0;pass(mTaa,ta[i]);
    mExp.uniforms.tA.value=half.texture;mExp.uniforms.tH.value=ex[1-i].texture;mExp.uniforms.uKeep.value=n>1?Math.exp(-D/1.4):0;pass(mExp,ex[i]);
    px(mOut,main);mOut.uniforms.tA.value=ta[i].texture;mOut.uniforms.tE.value=ex[i].texture;pass(mOut,null);
    renderer.autoClear=A;renderer.toneMapping=TM},
