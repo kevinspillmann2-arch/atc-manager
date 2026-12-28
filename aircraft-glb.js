@@ -6,7 +6,7 @@ const TYPES=['BCS1','BCS3','A319','A320','A20N','A321','A21N','B738','E190','E19
 const MOVING=/^(gear|steer|wheel|flap|spoiler|bay)/,DOOR=/^(tuer|tor)/,OWN=new Set(['body','wing','tail','engine','winglet','glass']),FAR={};// materials with a draw call of their own, all others are merged with vertex colours
 // only the types that are needed are fetched
 async function load(types){const L=new THREE.GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);
- await Promise.all([...new Set(types)].filter(t=>TYPES.includes(t)&&!SRC[t]).map(async t=>{try{const[g,f]=await Promise.all([L.loadAsync('models/'+t+'.glb'),L.loadAsync('models/'+t+'_f.glb').catch(()=>null)]);g.scene.updateMatrixWorld(true);if(f){f.scene.updateMatrixWorld(true);FAR[t]=f.scene}SRC[t]=g.scene}catch(e){console.warn('Modell '+t+' nicht geladen, einfache Version wird benutzt',e)}}))}
+ if(window.Lack)await Lack.ready;await Promise.all([...new Set(types)].filter(t=>TYPES.includes(t)&&!SRC[t]).map(async t=>{try{const[g,f]=await Promise.all([L.loadAsync('models/'+t+'.glb'),L.loadAsync('models/'+t+'_f.glb').catch(()=>null)]);g.scene.updateMatrixWorld(true);if(f){f.scene.updateMatrixWorld(true);FAR[t]=f.scene}SRC[t]=g.scene}catch(e){console.warn('Modell '+t+' nicht geladen, einfache Version wird benutzt',e)}}))}
 /** fetch a type that turned up later; cb runs once when it is ready */
 function want(t,cb){if(!TYPES.includes(t)||BUSY[t])return;BUSY[t]=1;load([t]).then(()=>{if(SRC[t]){BUSY[t]=0;cb()}})}// a failed type stays on the simple model
 // small sky/ground environment so that paint, glass and metal have something to reflect

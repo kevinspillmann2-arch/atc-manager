@@ -31,9 +31,11 @@ Der Boden kommt ohne Luftbild aus: `airport3d.js` rechnet Wiesen mit trockenen S
 
 Die Fenster sind echte Öffnungen mit durchsichtigem Glas (`scheibe` in `licht.js`). Dahinter liegen Cockpit mit Piloten und Kabine mit Sitzen (`tools/blender/innen.py`); aus der Ferne zeigt das Spiel eine geschlossene, leichte Fassung. Die Instrumente der Bodenfahrzeuge baut `fahrzeuge3d.js`.
 
+Jede Ankunft zeigt ihre zugewiesene Parkposition: im Streifen, im Bedienfeld, am Flugzeug und als Schild am Ziel. Auf der Minimap sind alle Flugzeuge zu sehen: blau am Gate (Pushback nötig), grün auf einer Parkposition (rollt selbst weg), orange unterwegs.
+
 Türen und Frachttore sind eigene Teile der Modelle (`openings` in `tools/blender/aircraft.py`). Sie stehen offen, solange die Fahrzeuge am Flugzeug sind (`doors` in `view3d.js`).
 
-`lackierung.js` malt die Lackierungen aller 18 Airlines (Schriftzug, Leitwerk, Rumpf, Triebwerke) als Texturen, gezeichnet nach Fotos echter Flugzeuge, ohne Logo-Dateien. Lage und Breite der Schriftzüge und die Umrisse der Leitwerke sind an den Fotos gemessen. Die Marken gehören den Airlines; das Spiel ist kein Produkt dieser Firmen.
+`lackierung.js` malt die Lackierungen aller 18 Airlines (Schriftzug, Leitwerk, Rumpf, Triebwerke) als Texturen, gezeichnet nach Fotos echter Flugzeuge, ohne Logo-Dateien. Lage und Breite der Schriftzüge und die Umrisse der Leitwerke sind an den Fotos gemessen. Zwei mitgelieferte Schriften (Caprasimo, Kanit) stehen unter der SIL Open Font License, siehe `lizenzen/`. Die Marken gehören den Airlines; das Spiel ist kein Produkt dieser Firmen.
 
 `licht.js` rechnet den Stand von Sonne und Mond über Zürich zur Spieluhr oder zur gewählten **Tageszeit** (Morgen, Tag, Abend, Nacht). Nachts leuchten Fenster, Strassenlampen, Lichtmasten und Scheinwerfer. Dieselbe Datei enthält den Schmutz an Flugzeugen, Fahrzeugen und Wänden. Die Bäume (`models/flughafen/baum*.webp`) erzeugt `tools/flughafen/baeume.py`; heisse Abgase lassen das Bild hinter den Triebwerken flimmern (`grafik.js`).
 

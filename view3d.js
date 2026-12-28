@@ -395,12 +395,16 @@ window.View3D={create(api,host){
  // ---------- selection ring & labels ----------
  const ring=new THREE.Mesh(new THREE.RingGeometry(1,1.12,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x33e6ff,transparent:true,opacity:0.55,depthWrite:false}));scene.add(ring);
  const labels=document.createElement('div');labels.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';host.appendChild(labels);const LBL=new Map();
- function updLabels(){const v=new THREE.Vector3();const seen=new Set();
+ const GOAL=new Map();function updLabels(){const v=new THREE.Vector3();const seen=new Set();
   for(const a of api.AC()){if(!a.act)continue;seen.add(a);let el=LBL.get(a);if(!el){el=document.createElement('div');el.style.cssText='position:absolute;transform:translate(14px,-50%);background:#0d1512cc;color:#e8f1ec;font:600 11.5px/1.25 "JetBrains Mono",monospace;padding:3px 6px;border-radius:5px;white-space:nowrap;pointer-events:auto;cursor:pointer';el.onpointerdown=e=>{e.stopPropagation();api.select(a)};labels.appendChild(el);LBL.set(a,el)}
    v.set(a.x,a.alt*0.3048+a.T.fw*2.5,a.y);const d=v.distanceTo(camera.position);v.project(camera);
    if(v.z>1||d>14000){el.style.display='none';continue}el.style.display='';el.style.left=((v.x+1)/2*W())+'px';el.style.top=((1-v.y)/2*H())+'px';
-   const sel=api.sel()===a;const col=sel?'#fff':a.req?'#ffcf4a':a.kind==='arr'?'#7ee2a8':'#7cc4ff';const txt=`${a.req?'⚑ ':''}${a.cs} ${a.type}|${Math.round(Math.abs(a.v)/0.5144)} KT${a.alt>5?' · '+Math.round(a.alt)+' FT':''}`;
-   if(el._t!==txt+col){el._t=txt+col;const[l1,l2]=txt.split('|');el.innerHTML='';const b1=document.createElement('div');b1.textContent=l1;b1.style.color=col;const b2=document.createElement('div');b2.textContent=l2;b2.style.color='#b9cbc2';b2.style.fontWeight='500';el.append(b1,b2)}}
+   const sel=api.sel()===a;const col=sel?'#fff':a.req?'#ffcf4a':a.kind==='arr'?'#7ee2a8':'#7cc4ff';const go=a.stand&&api.standText?(a.kind==='arr'?'➜ '+api.standText(a.stand):a.st==='atStand'||a.remote?api.standText(a.stand)+(a.stand.kind==='GATE'?' · Pushback':' · rollt selbst'):''):'';const txt=`${a.req?'⚑ ':''}${a.cs} ${a.type}|${Math.round(Math.abs(a.v)/0.5144)} KT${a.alt>5?' · '+Math.round(a.alt)+' FT':''}|${go}|${a.stand&&a.stand.kind==='GATE'?1:0}`;
+   if(el._t!==txt+col){el._t=txt+col;const[l1,l2,l3,l4]=txt.split('|');el.innerHTML='';const b1=document.createElement('div');b1.textContent=l1;b1.style.color=col;const b2=document.createElement('div');b2.textContent=l2;b2.style.color='#b9cbc2';b2.style.fontWeight='500';el.append(b1,b2);if(l3){const b3=document.createElement('div');b3.textContent=l3;b3.style.cssText='margin:2px -3px 0;padding:1px 5px;border-radius:3px;color:#fff;font-weight:700;background:'+(l4==='1'?'#1f6fc4':'#1f8a4c');el.append(b3)}}}
+  // signs above the stands that arrivals on the ground are heading for
+  const used=new Set();for(const a of api.AC()){if(!api.wantsGate||!(api.wantsGate(a)||a===api.sel()&&a.act&&a.kind==='arr'&&a.stand))continue;used.add(a);let el=GOAL.get(a);if(!el){el=document.createElement('div');el.style.cssText='position:absolute;transform:translate(-50%,-100%);color:#fff;font:700 13px/1.2 Barlow,sans-serif;padding:4px 9px;border-radius:6px;white-space:nowrap;pointer-events:none;text-align:center;box-shadow:0 2px 8px #0006;border:2px solid #fff';labels.appendChild(el);GOAL.set(a,el)}
+   const s=a.stand;v.set(s.p[0],16,s.p[1]);const d=v.distanceTo(camera.position);v.project(camera);if(v.z>1||d>9000){el.style.display='none';continue}el.style.display='';el.style.left=((v.x+1)/2*W())+'px';el.style.top=((1-v.y)/2*H())+'px';const t=api.standText(s)+' ▾ '+a.cs;if(el._t!==t){el._t=t;el.textContent=t;el.style.background=s.kind==='GATE'?'#1f6fc4':'#1f8a4c'}}
+  for(const[a,el]of GOAL)if(!used.has(a)){el.remove();GOAL.delete(a)}
   for(const[a,el]of LBL)if(!seen.has(a)){el.remove();LBL.delete(a)}}
 
  // ---------- camera ----------
