@@ -1,0 +1,1 @@
+Englische Pilotenstimmen: Kokoro-82M (Apache-2.0, hexgrad) über kokoro.js 1.2.1 (Apache-2.0) und ONNX Runtime Web (MIT, aus transformers.js 3.5.1). Die Lautschrift erzeugt das enthaltene eSpeak NG (GPL-3.0). Das Modell selbst kommt beim ersten Start von Hugging Face und bleibt danach im Cache.

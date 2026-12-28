@@ -16,6 +16,9 @@ Eigenes Fenster, Symbol auf dem Desktop, läuft auch ohne Internet. Das Programm
 
 **Mac, Handy, Tablet:** auf der Spielseite oben auf **⬇ Download**, dort steht, wie man das Spiel als Web-App installiert.
 
+## Pilotenstimmen
+Die Piloten sprechen mit zwölf englischen KI-Stimmen (Kokoro-82M), berechnet auf der eigenen Grafikkarte. Das Modell (rund 330 MB) lädt beim ersten Start von Hugging Face und bleibt gespeichert. Ohne passende Grafikkarte nimmt das Spiel eine englische Stimme des Geräts oder rechnet langsamer auf dem Prozessor. Eine nicht englische Stimme liest nie vor. Umstellen: Einstellungen → Stimmen.
+
 ## Ansicht
 Das Spiel startet in 3D: Tower-Sicht aus der Kanzel (Fernglas-Zoom mit dem Mausrad), freie Kamera oder eine Kamera, die einem Flugzeug folgt. Mit **🗺 2D** wechselst du zur Karte, das Spiel merkt sich die Wahl. **Dunkel** zeigt die 2D-Radarkarte. Ohne 3D-fähige Grafik läuft das Spiel in 2D.
 

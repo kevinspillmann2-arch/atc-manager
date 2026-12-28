@@ -19,7 +19,7 @@ button.on{background:var(--ok);border-color:var(--ok);color:#fff}
 input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:0 10px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-#upd[hidden]{display:none!important}
+#upd[hidden],#vHint[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -179,6 +179,7 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 <button class="go" id="go">Schicht beginnen</button>
 </div></div>
 
+<div id="vHint" hidden style="position:fixed;left:50%;top:112px;transform:translateX(-50%);z-index:30;padding:6px 14px;border-radius:99px;background:#0d1512d9;color:#fff;font-size:13px;pointer-events:none"></div>
 <div id="upd" hidden style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;gap:10px;align-items:center;padding:10px 12px 10px 16px;border-radius:12px;background:#12324a;color:#fff;box-shadow:0 8px 30px #0006;max-width:92vw"><span><b>Neue Version bereit.</b> Neu laden beendet die laufende Schicht. Sonst kommt sie beim nächsten Start.</span><button id="updB" style="background:#fff;color:#12324a">Neu laden</button><button id="updX" aria-label="Schliessen" style="background:none;color:#fff;border:0">✕</button></div>
 <div class="dlg" id="dInst" hidden><div class="in">
 <button class="x" data-close>✕</button><h2>ATC Manager herunterladen</h2>
@@ -198,6 +199,7 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 <button class="x" data-close>✕</button><h2>Einstellungen</h2>
 <div class="st"><span><b>Push-to-Talk-Taste</b><br><small style="color:var(--mute)">Gedrückt halten zum Sprechen</small></span><button id="keyB">Leertaste</button></div>
 <div class="st"><span><b>Pilotenstimmen</b><br><small style="color:var(--mute)">Readbacks werden vorgelesen</small></span><button id="voB">An</button></div>
+<div class="st"><span><b>Stimmen</b><br><small style="color:var(--mute)">KI-Stimmen: zwölf englische Sprecher, laufen auf deiner Grafikkarte. Einmaliger Download von rund 330 MB. <span id="vmN" role="status"></span></small></span><select id="vmS"><option value="auto">Automatisch</option><option value="ki">KI-Stimmen (beste Qualität)</option><option value="system">Stimmen des Geräts</option></select></div>
 <div class="st"><span><b>Sprechtempo der Piloten</b></span><select id="rateS"><option value="0.95">Ruhig</option><option value="1.1" selected>Normal</option><option value="1.3">Schnell</option></select></div>
 <div class="st"><span><b>Spracherkennung</b><br><small style="color:var(--mute)">Sprache, in der du funkst</small></span><select id="langS"><option value="en-US">Englisch</option><option value="de-CH">Deutsch</option></select></div>
 <div class="st" id="engRow" hidden><span><b>Erkennungs-Engine</b><br><small style="color:var(--mute)">Whisper-KI läuft in deinem Browser und kennt alle aktiven Rufzeichen. Einmaliger Download, danach im Cache. <span id="engN"></span></small></span><select id="engS"><option value="base">Whisper KI – genau</option><option value="small">Whisper KI – sehr genau (starker PC)</option><option value="tiny">Whisper KI – schnell</option><option value="browser">Browser (Google)</option></select></div>
@@ -252,6 +254,7 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 </style>
 
 <script src="asr.js"></script>
+<script src="stimme.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -321,8 +324,8 @@ ALIAS.sort((a,b)=>b[0].length-a[0].length);
 let DATA,Nn,Ed,ADJ,EK,RW={},STANDS=[],G=null,AC=[],sel=null,speedMul=1,paused=true,simT=0,TWN=new Set();
 const PAIR_ACTIVE={'10/28':'28','16/34':'16','14/32':'14'};
 const LAND='14',DEPS=['28','16'];
-const CFG={key:store.get('atc-key','Space'),voice:store.get('atc-voice','1')==='1',rate:+store.get('atc-rate','1.1'),lang:store.get('atc-lang','en-US'),theme:store.get('atc-theme','light'),view:store.get('atc-view','3d'),ai:store.get('atc-ai','0')==='1',lbT:store.get('atc-lbT','1')==='1',lbS:store.get('atc-lbS','1')==='1',den:+store.get('atc-den','1'),eng:store.get('atc-eng','base')};
-function saveCfg(){for(const[k,v]of Object.entries({key:CFG.key,voice:CFG.voice?'1':'0',rate:CFG.rate,lang:CFG.lang,theme:CFG.theme,view:CFG.view,lbT:CFG.lbT?'1':'0',ai:CFG.ai?'1':'0',lbS:CFG.lbS?'1':'0',den:CFG.den,eng:CFG.eng}))store.set('atc-'+k,v)}
+const CFG={key:store.get('atc-key','Space'),voice:store.get('atc-voice','1')==='1',rate:+store.get('atc-rate','1.1'),lang:store.get('atc-lang','en-US'),theme:store.get('atc-theme','light'),view:store.get('atc-view','3d'),vm:store.get('atc-vm','auto'),ai:store.get('atc-ai','0')==='1',lbT:store.get('atc-lbT','1')==='1',lbS:store.get('atc-lbS','1')==='1',den:+store.get('atc-den','1'),eng:store.get('atc-eng','base')};
+function saveCfg(){for(const[k,v]of Object.entries({key:CFG.key,voice:CFG.voice?'1':'0',rate:CFG.rate,lang:CFG.lang,theme:CFG.theme,view:CFG.view,vm:CFG.vm,lbT:CFG.lbT?'1':'0',ai:CFG.ai?'1':'0',lbS:CFG.lbS?'1':'0',den:CFG.den,eng:CFG.eng}))store.set('atc-'+k,v)}
 function applyTheme(){document.documentElement.classList.toggle('dk',CFG.theme==='dark');document.documentElement.classList.toggle('lt',CFG.theme!=='dark');$('thm').textContent=CFG.theme==='dark'?'☀ Hell':'🌙 Dunkel';$('thS').value=CFG.theme;view.style.background='';if(CFG.theme==='dark'&&V3)exit3D()}
 applyTheme();
 
@@ -537,10 +540,19 @@ const hhmm=t=>{const m=Math.floor(780+t/60);return `${String(Math.floor(m/60)%24
 // ================= radio =================
 let tts=null,dict=null;const sayQ=[];let saying=false,ptActive=false;
 function log(txt,cls,who){if(G&&G.warm)return;const d=document.createElement('div');if(cls)d.className=cls;d.innerHTML=`<span>${hhmm(simT)}</span>${who?`<b>${esc(who)}</b> `:''}${esc(txt)}`;const L=$('log');L.append(d);while(L.children.length>150)L.firstChild.remove();const B=L.parentElement;B.scrollTop=B.scrollHeight}
-function pilot(a,txt,sp){a.lastTx=[txt,sp];if(G&&G.warm)return;log(txt,'p',a.cs);if(CFG.voice&&(tts||SS)){sayQ.push([sp||txt,a.voice]);pump()}}
+function pilot(a,txt,sp){a.lastTx=[txt,sp];if(G&&G.warm)return;log(txt,'p',a.cs);if(CFG.voice&&(tts||SS||kiOn())){sayQ.push([sp||txt,a.voice,window.STIMME&&STIMME.pick(a.id,/^(BAW|EZY|VIR|EIN)$/.test(a.al.c)),{}]);pump()}}
 const SS=window.speechSynthesis;
-function ssSpeak(t,v){return new Promise(res=>{try{const u=new SpeechSynthesisUtterance(t);const vs=SS.getVoices().filter(x=>/^en/i.test(x.lang));if(vs.length)u.voice=vs[['buttery','airy','glassy','rounded'].indexOf(v)%vs.length]||vs[0];u.lang='en-US';u.rate=CFG.rate;u.onend=u.onerror=()=>res();SS.speak(u);setTimeout(res,15000)}catch(e){res()}})}
-async function pump(){if(saying||ptActive||!sayQ.length||!(tts||SS))return;saying=true;const[t,v]=sayQ.shift();try{if(tts)await tts.speak(t,{voice:v,language:'en',rate:CFG.rate});else await ssSpeak(t,v)}catch(e){}saying=false;if(sayQ.length>4)sayQ.splice(0,sayQ.length-2);pump()}
+// Only English voices may read the radio calls: a German Windows often has none, and its default voice reads English text with a German accent.
+const enVoices=()=>{try{return SS?SS.getVoices().filter(x=>/^en/i.test(x.lang)):[]}catch(e){return[]}};try{SS&&SS.getVoices()}catch(e){}
+const MOBILE=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+function kiOn(){return!!window.STIMME&&STIMME.status!=='fehler'&&(CFG.vm==='ki'||CFG.vm==='auto'&&!MOBILE&&!!(window.atcDesktop||navigator.gpu))}
+function kiBoot(){if(!CFG.voice||!window.STIMME||window.claude)return;if(kiOn())STIMME.load();else if(!MOBILE)setTimeout(()=>{if(CFG.voice&&!enVoices().length)STIMME.load()},4000)}
+const TYPSP={A319:'A three nineteen',A320:'A three twenty',A321:'A three twenty one',A20N:'A three twenty neo',A21N:'A three twenty one neo',A333:'A three thirty',A343:'A three forty',A359:'A three fifty',A388:'A three eighty',B738:'Boeing seven three seven',B763:'Boeing seven six seven',B77W:'Boeing triple seven',B789:'Boeing seven eight seven',BCS1:'A two twenty',BCS3:'A two twenty',CRJ9:'C R J nine hundred',E190:'Embraer one ninety',E195:'Embraer one ninety five',E295:'Embraer one ninety five'};
+const speakable=t=>t.replace(/\b[A-Z][A-Z0-9]{3}\b/g,m=>TYPSP[m]||m).replace(/\b([A-Z])0?(\d{1,2})\b/g,(m,l,d)=>(NATOW[l]||l)+' '+digSp(d));
+function ssSpeak(t,v){return new Promise(res=>{try{const vs=enVoices();if(!vs.length)return res();const u=new SpeechSynthesisUtterance(t);u.voice=vs[['buttery','airy','glassy','rounded'].indexOf(v)%vs.length]||vs[0];u.lang=u.voice.lang;u.rate=CFG.rate;u.onend=u.onerror=()=>res();SS.speak(u);setTimeout(res,15000)}catch(e){res()}})}
+const kiMake=q=>q[3].p||(q[3].p=STIMME.make(speakable(q[0]),q[2],CFG.rate));
+async function kiSpeak(q){const d=await kiMake(q);if(!d||!CFG.voice)return;if(ptActive){if(!q[3].again){q[3].again=1;sayQ.unshift(q)}return}await STIMME.play(d)}
+async function pump(){if(saying||ptActive||!sayQ.length)return;saying=true;const q=sayQ.shift(),t=speakable(q[0]),v=q[1];try{if(tts)await tts.speak(t,{voice:v,language:'en',rate:CFG.rate});else if(window.STIMME&&STIMME.status==='bereit'&&(kiOn()&&(STIMME.device==='webgpu'||CFG.vm==='ki')||!enVoices().length)){const p=kiSpeak(q);if(sayQ[0]&&STIMME.device==='webgpu')kiMake(sayQ[0]);await p}else if(SS)await ssSpeak(t,v)}catch(e){}saying=false;if(sayQ.length>4)sayQ.splice(0,sayQ.length-2);pump()}
 function request(a,kind,txt,sp){a.req=kind;a.reqT=simT;pilot(a,txt,sp);dirty()}
 let _dirty=true;const dirty=()=>{_dirty=true};
 
@@ -1102,10 +1114,14 @@ $('helpT').innerHTML=HELP.map(([t,rows])=>`<h3>${esc(t)}</h3><table>${rows.map((
 
 // ================= settings =================
 const keyName=k=>k==='Space'?'Leertaste':k.replace(/^Key/,'').replace(/^Digit/,'');
-function syncSet(){$('vwS').value=CFG.view;if(window.WASR){$('engRow').hidden=false;$('engS').value=CFG.eng;wStat()}$('keyB').textContent=keyName(CFG.key);$('kbS').textContent=keyName(CFG.key);$('voB').textContent=CFG.voice?'An':'Aus';$('voB').classList.toggle('on',CFG.voice);$('rateS').value=String(CFG.rate);$('langS').value=CFG.lang;$('lbB').textContent=CFG.lbT?'An':'Aus';$('lbB').classList.toggle('on',CFG.lbT);$('lbS').textContent=CFG.lbS?'An':'Aus';$('lbS').classList.toggle('on',CFG.lbS);$('denS').value=String(CFG.den);$('aiB').textContent=CFG.ai?'An':'Aus';$('lnB').textContent=Object.keys(LEARN).length+' · Löschen';$('aiB').classList.toggle('on',CFG.ai);$('aiN').textContent=aiCount?`Bisher ${aiCount} Anfragen in dieser Sitzung.`:'';$('pttH').textContent=`PTT: ${keyName(CFG.key)} halten · ${CFG.lang==='en-US'?'Englisch':'Deutsch'}`}
+function vStat(){const V=window.STIMME;if(!V)return;$('vmN').textContent=V.status==='lade'?'Lädt … '+Math.round(V.progress*100)+' %':V.status==='bereit'?'Bereit ('+(V.device==='webgpu'?'Grafikkarte':'Prozessor')+').':V.status==='fehler'?'Laden fehlgeschlagen, bitte neu starten. ('+V.err.slice(0,80)+')':'';
+ const s=$('vHint');s.hidden=V.status!=='lade';if(V.status==='lade')s.textContent='🔊 Englische Stimmen laden … '+Math.round(V.progress*100)+' %'}
+if(window.STIMME)STIMME.onStatus=vStat;
+$('vmS').onchange=()=>{CFG.vm=$('vmS').value;saveCfg();kiBoot()};
+function syncSet(){$('vmS').value=CFG.vm;$('vwS').value=CFG.view;if(window.WASR){$('engRow').hidden=false;$('engS').value=CFG.eng;wStat()}$('keyB').textContent=keyName(CFG.key);$('kbS').textContent=keyName(CFG.key);$('voB').textContent=CFG.voice?'An':'Aus';$('voB').classList.toggle('on',CFG.voice);$('rateS').value=String(CFG.rate);$('langS').value=CFG.lang;$('lbB').textContent=CFG.lbT?'An':'Aus';$('lbB').classList.toggle('on',CFG.lbT);$('lbS').textContent=CFG.lbS?'An':'Aus';$('lbS').classList.toggle('on',CFG.lbS);$('denS').value=String(CFG.den);$('aiB').textContent=CFG.ai?'An':'Aus';$('lnB').textContent=Object.keys(LEARN).length+' · Löschen';$('aiB').classList.toggle('on',CFG.ai);$('aiN').textContent=aiCount?`Bisher ${aiCount} Anfragen in dieser Sitzung.`:'';$('pttH').textContent=`PTT: ${keyName(CFG.key)} halten · ${CFG.lang==='en-US'?'Englisch':'Deutsch'}`}
 let capKey=false;$('keyB').onclick=()=>{capKey=true;$('keyB').textContent='Taste drücken …'};
 addEventListener('keydown',e=>{if(capKey){e.preventDefault();if(e.code!=='Escape')CFG.key=e.code;capKey=false;saveCfg();syncSet()}},true);
-$('voB').onclick=()=>{CFG.voice=!CFG.voice;if(!CFG.voice){sayQ.length=0;try{tts&&tts.stop()}catch(e){}}saveCfg();syncSet()};
+$('voB').onclick=()=>{CFG.voice=!CFG.voice;if(!CFG.voice){sayQ.length=0;try{tts&&tts.stop();window.STIMME&&STIMME.stop();SS&&SS.cancel()}catch(e){}}else kiBoot();saveCfg();syncSet()};
 $('rateS').onchange=()=>{CFG.rate=+$('rateS').value;saveCfg()};$('langS').onchange=()=>{CFG.lang=$('langS').value;saveCfg();syncSet();wBoot()};$('engS').onchange=()=>{CFG.eng=$('engS').value;saveCfg();syncSet();wBoot()};
 $('thS').onchange=()=>{CFG.theme=$('thS').value;saveCfg();applyTheme();auto3D()};$('thm').onclick=()=>{CFG.theme=CFG.theme==='dark'?'light':'dark';saveCfg();applyTheme();auto3D()};
 $('lbB').onclick=()=>{CFG.lbT=!CFG.lbT;saveCfg();syncSet();layoutLabels()};$('lbS').onclick=()=>{CFG.lbS=!CFG.lbS;saveCfg();syncSet();layoutLabels()};
@@ -1147,7 +1163,7 @@ function pttDown(e){e&&e.preventDefault&&e.preventDefault();if(ptActive)return;p
  if(tts)try{tts.stop()}catch(_){}
  wOn=!dict&&useW();if(wOn)WASR.start().catch(err=>{wOn=false;$('heard').textContent='Kein Mikrofonzugriff – bitte im Browser erlauben'});
  else if(!dict&&!SRn){ptActive=false;$('ptt').classList.remove('on');$('heard').textContent=window.WASR&&WASR.status==='loading'?'Spracherkennung lädt noch …':'Spracherkennung nicht verfügbar – bitte tippen';setTimeout(()=>$('heard').textContent='',2500);return}
- if(!tts&&SS)try{SS.cancel()}catch(_){}
+ if(!tts)try{window.STIMME&&STIMME.stop();SS&&SS.cancel()}catch(_){}
  if(dict){dict.start().catch(err=>{ptActive=false;$('ptt').classList.remove('on');const r=String(err&&(err.code||err.message||err));$('heard').textContent=/not_granted/.test(r)?'Kein Mikrofonzugriff – bitte tippen':'Mikro nicht gestartet';setTimeout(()=>$('heard').textContent='',2500)});return}
  if(SRn){try{clearTimeout(stopT);if(nat)try{nat.abort()}catch(_){}nat=new SRn();nat._w=wOn;nat.lang=CFG.lang;nat.interimResults=true;nat.continuous=true;nat.maxAlternatives=5;srAlts=[];
   nat.onerror=ev=>{if(nat&&nat._w)return;if(ev.error==='not-allowed'||ev.error==='service-not-allowed'){$('heard').textContent='Kein Mikrofonzugriff – bitte im Browser erlauben'}else if(ev.error!=='no-speech'&&ev.error!=='aborted'){$('heard').textContent='Spracherkennung: '+ev.error}};
@@ -1175,7 +1191,7 @@ async function pttUp(){if(!ptActive)return;ptActive=false;$('ptt').classList.rem
 $('ptt').addEventListener('pointerdown',pttDown);$('ptt').addEventListener('pointerup',pttUp);$('ptt').addEventListener('pointerleave',pttUp);$('ptt').addEventListener('pointercancel',pttUp);
 document.addEventListener('keydown',e=>{if(capKey)return;if(e.code===CFG.key&&!e.repeat&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)&&!$('ptt').hidden)pttDown(e)});
 document.addEventListener('keyup',e=>{if(e.code===CFG.key&&!/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();pttUp()}});
-if(SRn||window.WASR)$('ptt').hidden=false;wBoot();
+if(SRn||window.WASR)$('ptt').hidden=false;wBoot();kiBoot();
 window.claude?.use?.('dictation').then(d=>{if(!d)return;dict=d;$('ptt').hidden=false;d.onPartial(({text})=>{heard=finals+' '+text;$('heard').textContent='🎙 '+heard;previewTx(heard)});d.onFinal(({text})=>{finals+=text+' ';heard=finals;$('heard').textContent='🎙 '+finals})}).catch(()=>{});
 window.claude?.use?.('tts').then(t=>{if(t)tts=t}).catch(()=>{});
 window.claude?.use?.('sample').then(x=>{if(x)AI=x}).catch(()=>{});
