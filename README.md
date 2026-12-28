@@ -31,6 +31,8 @@ Der Boden kommt ohne Luftbild aus: `airport3d.js` rechnet Wiesen mit trockenen S
 
 Die Fenster sind echte Öffnungen mit durchsichtigem Glas (`scheibe` in `licht.js`). Dahinter liegen Cockpit mit Piloten und Kabine mit Sitzen (`tools/blender/innen.py`); aus der Ferne zeigt das Spiel eine geschlossene, leichte Fassung. Die Instrumente der Bodenfahrzeuge baut `fahrzeuge3d.js`.
 
+Verkehr am Boden (`traffic` in `index.html`): Jedes Flugzeug reserviert den Platz vor sich in seiner echten Form und rollt nur, wo frei ist. Es kennt Rechtsvortritt, Einfädeln, Gegenverkehr und freizuhaltende Kreuzungen. Wer feststeckt, sucht einen anderen Weg, weicht seitlich aus oder wird vom Schlepper zurückgezogen (`untangle`). Beladen wird nur nach der Ankunft und vor dem Abflug (`services`), die Tafeln an den Gates zeigen Flug und Status (`gateInfo`).
+
 Eine Anfrage erscheint erst (Fähnchen, Streifen, Etikett), wenn der Pilot sie über Funk gesprochen hat (`pilot`, `rq`). Der Pushback (`pushOpts`) führt gerade vom Gate weg und im Bogen auf die Rolllinie dahinter; der Schlepper wartet, solange der Weg belegt ist (`pushBlock`).
 
 Jede Ankunft zeigt ihre zugewiesene Parkposition: im Streifen, im Bedienfeld, am Flugzeug und als Schild am Ziel. Auf der Minimap sind alle Flugzeuge zu sehen: blau am Gate (Pushback nötig), grün auf einer Parkposition (rollt selbst weg), orange unterwegs.
