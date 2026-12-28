@@ -57,22 +57,6 @@ for j in range(3):
         a[y0+h+7:y0+h+13, cx-w-10:cx+w+10] *= .7
         if i % 4 == 1: a[y0+h-20:y0+h+42, cx-118:cx+118] = np.array([150, 152, 150]); a[y0+h+34:y0+h+42, cx-122:cx+122] = (200, 199, 193); a[y0+h+42:y0+h+60, cx-122:cx+122] *= .62
 save('f8', a, r, m)
-# trees: left half broadleaf, right half conifer (RGBA)
-T = Image.new('RGBA', (1024, 512)); G = ImageDraw.Draw(T)
-G.polygon([(246, 512), (250, 330), (262, 330), (268, 512)], fill=(74, 62, 48, 255))
-L = []
-for _ in range(2600):
-    t = rng.random(); y = 20+430*t**.9; w = 235*np.sin(np.pi*min(.985, .10+.86*t))**.62; x = 256+w*rng.uniform(-1, 1)*rng.random()**.35; d = np.hypot((x-256)/235, (y-230)/215); L.append((d+rng.random()*.5, x, y))
-for d, x, y in sorted(L, reverse=True): r_ = rng.uniform(5, 13); l = np.clip(1.18-.75*(y-40)/420+.12*((256-x)/235)+rng.normal()*.13, .3, 1.35); G.ellipse((x-r_, y-r_*.75, x+r_, y+r_*.75), fill=(int(74*l), int(112*l), int(46*l), 255))
-G.rectangle((762, 470, 774, 512), fill=(66, 54, 42, 255))
-for k in range(46):
-    y = 12+k*10.2; w = 8+k*4.1+rng.normal()*7
-    for _ in range(26): x = 768+w*rng.uniform(-1, 1); l = np.clip(1.1-.45*abs(x-768)/max(w, 9)*0+rng.normal()*.16-.3*(k % 3 == 2), .35, 1.3); G.polygon([(x-7, y), (x+7, y), (x+rng.uniform(-6, 6)+(x-768)*.10, y+rng.uniform(16, 27))], fill=(int(44*l), int(78*l), int(44*l), 255))
-A = np.array(T); al = A[..., 3] > 0; rgb = A[..., :3].astype(float)
-for _ in range(1):  # bleed colours outwards so that mipmaps have no dark fringe
-    w = al.astype(float)
-    for s in (2, 6, 20, 60): b = gaussian_filter(w, s)+1e-6; f = np.stack([gaussian_filter(rgb[..., i]*w, s)/b for i in range(3)], -1); k = (~al)&(b > .004); rgb[k&(rgb.sum(2) == 0)] = f[k&(rgb.sum(2) == 0)]
-A[..., :3] = np.clip(rgb, 0, 255); Image.fromarray(A).save(os.path.join(O, 'baum.webp'), quality=86, exact=True)
 # ------------------------------------------------------------------ roofs (tinted per roof in the game)
 def roof(name, a, r=.9, m=0.): save(name, a, np.full((N, N), r) if np.isscalar(r) else r, np.full((N, N), m) if np.isscalar(m) else m)
 g1 = rng.normal(size=(N, N)); peb = gaussian_filter(g1, 1.6, mode='wrap'); peb /= peb.std(); fine = gaussian_filter(rng.normal(size=(N, N)), .7, mode='wrap'); fine /= fine.std()

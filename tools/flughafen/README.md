@@ -9,7 +9,8 @@ Die Dateien in `models/flughafen` stammen aus offenen Geodaten des Bundesamts f�
 | `gelaende.gz` | Relief, auf dem Flugfeld eben | swissALTI3D |
 | `baeume.gz` | Bäume mit Höhe | swissSURFACE3D Raster minus swissALTI3D |
 | `region.gz`, `region.webp` | 32 x 32 km bis zum Horizont | DHM25/200, SWISSIMAGE |
-| `f*.webp`, `r*.webp`, `baum.webp` | Fassaden, Dachmaterialien und Bäume, selbst erzeugt | `fassaden.py` |
+| `f*.webp`, `r*.webp` | Fassaden und Dachmaterialien, selbst erzeugt | `fassaden.py` |
+| `baum.webp`, `baum_n.webp` | Bäume mit Lichtrichtung und Durchlicht, selbst erzeugt | `baeume.py` |
 | `boden.gz` | Tower, Fluggastbrücken, Bodenfahrzeuge, Dachaufbauten, selbst modelliert | `boden.py` |
 | `dachaufbauten.gz` | Standorte der Dachaufbauten, frei verteilt | `scene.py` |
 

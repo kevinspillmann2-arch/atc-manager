@@ -29,6 +29,8 @@ Unter **Einstellungen → Grafik** gibt es Ultra, Hoch, Mittel und Niedrig (ohne
 
 Der Boden kommt ohne Luftbild aus: `airport3d.js` rechnet Wiesen mit trockenen Stellen, Klee und Mähspuren und einen gebrauchten Belag mit Flickstellen, Flecken, Reifenspuren und bewachsenen Fugen. Rund um die Kamera stehen einzelne Grashalme, die sich im Wind bewegen (ab Stufe Mittel, nicht auf Handys).
 
+`licht.js` rechnet den Stand von Sonne und Mond über Zürich zur Spieluhr oder zur gewählten **Tageszeit** (Morgen, Tag, Abend, Nacht). Nachts leuchten Fenster, Strassenlampen, Lichtmasten und Scheinwerfer. Dieselbe Datei enthält den Schmutz an Flugzeugen, Fahrzeugen und Wänden. Die Bäume (`models/flughafen/baum*.webp`) erzeugt `tools/flughafen/baeume.py`; heisse Abgase lassen das Bild hinter den Triebwerken flimmern (`grafik.js`).
+
 ## Neue Version veröffentlichen
 1. Dateien ändern, bei neuen Dateien im Hauptordner auch die Liste in `sw.js` ergänzen und dort die Nummer in `atc-v…` erhöhen.
 2. `node tools/version.js` aufrufen. Das schreibt `version.json`. **Ohne diesen Schritt bekommt das Windows-Programm kein Update.**

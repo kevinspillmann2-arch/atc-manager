@@ -24,7 +24,7 @@ function merged(parts){let n=0;for(const[g]of parts)n+=g.index?g.index.count:g.a
  const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('normal',new THREE.BufferAttribute(N,3));G.setAttribute('uv',new THREE.BufferAttribute(U,2));return G}
 const css=h=>'#'+h.toString(16).padStart(6,'0');
 function canvasTex(w,h,draw,like){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.flipY=false;t.encoding=THREE.sRGBEncoding;if(like){t.wrapS=like.wrapS;t.wrapT=like.wrapT}t.anisotropy=8;return t}
-function materials(src,liv){const M={};const white=liv.body||0xf3f5f7,tail=liv.tail,t2=liv.tail2??tail;
+function materials(src,liv,key){const M={};const white=liv.body||0xf3f5f7,tail=liv.tail,t2=liv.tail2??tail;
  src.traverse(o=>{if(!o.isMesh||M[o.material.name])return;const m=M[o.material.name]=o.material.clone();m.envMap=env;m.envMapIntensity=/^(glass|cabin)$/.test(m.name)?1.15:m.metalness>.5?.95:.38;/* painted parts already get the hemisphere light */if(m.map)m.map.anisotropy=8});
  if(M.engine)M.engine.color.setHex(liv.eng||0xeef1f3);if(M.winglet)M.winglet.color.setHex(liv.wl??tail);
  // fin: colour bands along its height
@@ -34,6 +34,10 @@ function materials(src,liv){const M={};const white=liv.body||0xf3f5f7,tail=liv.t
  M.body.color.setHex(white);
  if((liv.belly||liv.line)&&M.body.map){const base=M.body.map;M.body.color.setHex(0xffffff);M.body.map=canvasTex(base.image.width,base.image.height,(x,w,h)=>{x.drawImage(base.image,0,0,w,h);x.globalCompositeOperation='multiply';const bar=(a0,a1,u0,u1,c)=>{x.fillStyle=css(c);const v0=(180-a1)/360*h,v1=(180-a0)/360*h;x.fillRect(u0*w,v0,(u1-u0)*w,v1-v0);x.fillRect(u0*w,h-v1,(u1-u0)*w,v1-v0)};
    x.fillStyle=css(white);x.fillRect(0,0,w,h);if(liv.belly)bar(118,180,.055,1,liv.belly);if(liv.line)bar(97,104,.1,.82,liv.line)},base)}
+ // every airline washes its aircraft at another rate
+ let w=0;for(const ch of key||'')w=(w*31+ch.charCodeAt(0))%97;w=.55+.6*w/97;for(const k of['body','wing','tail','engine','winglet'])if(M[k])Licht.schmutz(M[k],'flug',w*(k==='tail'||k==='winglet'?.7:1));
+ // after dark: light in the cabin, logo lights on the fin
+ if(M.glass&&M.glass.map){M.glass.emissiveMap=M.glass.map;M.glass.emissive.setHex(0xffd2a0);M.glass.userData.nacht=.9}if(M.tail.map){M.tail.emissiveMap=M.tail.map;M.tail.emissive.setHex(0xffffff);M.tail.userData.nacht=.075}for(const k in M)M[k].emissiveIntensity=M[k].userData.nacht?0:1;
  return M}
 const GEO={};let mix=null;const own=n=>OWN.has(n)?n:n==='cabin'?'glass':'mix';
 // geometry is shared by all airlines: {static, all, moving} with one entry per draw call
@@ -46,7 +50,7 @@ const SHADOW=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
 function kit(type){if(GEO[type])return GEO[type];const n=geos(SRC[type],type),f=FAR[type]?geos(FAR[type],type):n;const one=o=>{const L=Object.values(o).map(g=>[g,new THREE.Matrix4()]);return merged(L)};return GEO[type]={n,f,shadow:one(f.all)}}
 function group(geo,M){const G=new THREE.Group();for(const k in geo){const m=new THREE.Mesh(geo[k],k==='mix'?mix:M[k]);m.receiveShadow=true;G.add(m)}return G}
 /** parked: rigid near and far model; active: rigid airframe plus gears, steering, wheels, flaps and spoilers. A light copy casts the shadow. */
-function make(type,liv,key,active){if(!SRC[type]||!env||!window.Boden3D)return null;if(!mix)mix=Boden3D.pbr(env);const k=type+key,M=CACHE[k]||(CACHE[k]=materials(SRC[type],liv)),q=kit(type);const shadow=new THREE.Mesh(q.shadow,SHADOW);shadow.castShadow=true;
+function make(type,liv,key,active){if(!SRC[type]||!env||!window.Boden3D)return null;if(!mix)mix=Boden3D.pbr(env);const k=type+key,M=CACHE[k]||(CACHE[k]=materials(SRC[type],liv,key)),q=kit(type);const shadow=new THREE.Mesh(q.shadow,SHADOW);shadow.castShadow=true;
  if(!active)return{mesh:group(q.n.all,M),far:group(q.f.all,M),shadow};
  const out={mesh:group(q.n.st,M),far:group(q.f.st,M),shadow,gears:[],flaps:[],spoils:[],wheels:[],steer:null,bay:null},by={};
  for(const m of q.n.mv){const G=group(m.geo,M),n=m.name;G.position.copy(m.pos);by[n]={G,pos:m.pos};if(n==='bay')out.bay=G;

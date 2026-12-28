@@ -87,7 +87,7 @@ window.View3D={create(api,host){
  outer.material=withDetail(new THREE.MeshLambertMaterial({color:new THREE.Color(0x8b9a5f)}));
  // the real airport (airport3d.js); if it cannot be loaded, the simple map and buildings below are used
  if(window.ACGLB)ACGLB.setup(renderer);
- let GR=null;const BIG=(navigator.deviceMemory||8)>=8&&renderer.capabilities.maxTextureSize>=8192&&!/Android|iPhone|iPad/.test(navigator.userAgent);const airport=window.Airport3D?Airport3D.create({scene,renderer,noise:noiseTex,status,big:BIG}).then(g=>{outer.visible=false;outer.userData.hills.visible=false;ready.ground=true;GR=g.userData.gras||null;const q=document.createElement('div');q.textContent='Geodaten © swisstopo';q.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:1px;white-space:nowrap;font:10px Arial,sans-serif;color:#fff;opacity:.75;text-shadow:0 1px 2px #000;pointer-events:none;z-index:2';host.appendChild(q);return g}).catch(e=>{console.warn('Echter Flughafen nicht geladen, einfache Version wird benutzt',e);return null}):Promise.resolve(null);
+ let GR=null,town=null;const BIG=(navigator.deviceMemory||8)>=8&&renderer.capabilities.maxTextureSize>=8192&&!/Android|iPhone|iPad/.test(navigator.userAgent);const airport=window.Airport3D?Airport3D.create({scene,renderer,noise:noiseTex,status,big:BIG,stands:api.stands,clear:(x,z)=>{for(const e of api.Ed){const a=api.Nn[e.a],b=api.Nn[e.b],dx=b[0]-a[0],dz=b[1]-a[1],k=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);if(Math.hypot(x-a[0]-dx*k,z-a[1]-dz*k)<(e.rw?90:26))return false}for(const s of api.stands||[]){const a=s.h*D2R,dx=x-s.p[0],dz=z-s.p[1],l=dx*Math.sin(a)-dz*Math.cos(a),q=Math.abs(dx*Math.cos(a)+dz*Math.sin(a)),w=s.sz>'C'?34:19,L=s.sz>'C'?39:23;if(q<w&&Math.abs(l)<L)return false}return true}}).then(g=>{outer.visible=false;outer.userData.hills.visible=false;ready.ground=true;GR=g.userData.gras||null;if(g.userData.lampen){town=new THREE.Points(g.userData.lampen,new THREE.PointsMaterial({size:7,sizeAttenuation:false,map:glow,vertexColors:true,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));town.frustumCulled=false;scene.add(town)}const q=document.createElement('div');q.textContent='Geodaten © swisstopo';q.style.cssText='position:absolute;left:50%;transform:translateX(-50%);bottom:1px;white-space:nowrap;font:10px Arial,sans-serif;color:#fff;opacity:.75;text-shadow:0 1px 2px #000;pointer-events:none;z-index:2';host.appendChild(q);return g}).catch(e=>{console.warn('Echter Flughafen nicht geladen, einfache Version wird benutzt',e);return null}):Promise.resolve(null);
  // map texture (2D map without buildings) + a sharper texture for the airport core
  (async()=>{if(await airport)return;try{status('Karte wird gerendert …');const txt=await fetch(api.svgUrl).then(r=>r.text());const doc=new DOMParser().parseFromString(txt,'image/svg+xml');
   doc.querySelectorAll('g.sh,g.bd,g.fn,g.lts,.jw').forEach(e=>e.remove());doc.querySelectorAll('.twr').forEach(e=>e.parentNode&&e.parentNode.remove());
@@ -279,7 +279,7 @@ window.View3D={create(api,host){
  // Blender model (aircraft-glb.js): near and far version look alike, a light copy casts the shadow
  // distant aircraft: equal parts with an equal look are drawn together in one go (instancing)
  const PG={},PMt={},SG={},SMt={};let pool=null,poolS=null;
- const look=m=>[m.type,m.color?m.color.getHexString():'',m.map?m.map.uuid:'',m.normalMap?m.normalMap.uuid:'',m.roughnessMap?m.roughnessMap.uuid:'',m.roughness,m.metalness,m.envMapIntensity,m.opacity,m.transparent,m.side,m.vertexColors].join('|');
+ const look=m=>[m.type,m.color?m.color.getHexString():'',m.map?m.map.uuid:'',m.normalMap?m.normalMap.uuid:'',m.roughnessMap?m.roughnessMap.uuid:'',m.roughness,m.metalness,m.userData.dirt,m.userData.e0??m.envMapIntensity,m.opacity,m.transparent,m.side,m.vertexColors].join('|');
  function drawFar(){if(!window.Boden3D||!Boden3D.Fleet)return;if(!pool){pool=new Boden3D.Fleet(scene,PG,PMt,false);poolS=new Boden3D.Fleet(scene,SG,SMt,true)}pool.begin();poolS.begin();
   for(const o of AC3.values()){if(!o.glb||!o.isFar)continue;o.root.updateMatrixWorld(true);for(const m of o.far.children){const k=m.userData.pk||(m.userData.pk=m.geometry.uuid+look(m.material));if(!PG[k]){PG[k]=m.geometry;PMt[k]=m.material}pool.add(k,m.matrixWorld)}const h=o.sh,k=h.geometry.uuid;if(!SG[k]){SG[k]=h.geometry;SMt[k]=h.material}poolS.add(k,h.matrixWorld)}
   pool.end();poolS.end()}
@@ -375,7 +375,7 @@ window.View3D={create(api,host){
     const on=a.act&&st!=='parked'&&st!=='atStand';const L=o.L,tt=t+a.id*0.37;
     L.navL.visible=L.navR.visible=on;L.bcnT.visible=L.bcnB.visible=on&&(tt%1)<0.12;
     const ts=tt%1.3,strobe=on&&['roll','climb','final','rollout','ga','lined'].includes(st)&&(ts<0.05||(ts>0.14&&ts<0.19));L.strL.visible=L.strR.visible=L.strT.visible=strobe;
-    L.landL.visible=L.landR.visible=on&&['final','rollout','roll','climb','ga','lined'].includes(st)&&a.alt<3000}
+    L.landL.visible=L.landR.visible=on&&['final','rollout','roll','climb','ga','lined'].includes(st)&&a.alt<3000||on&&Licht.S.night>.4&&Math.abs(a.v)>.3}
    // tug
    const tugOn=st==='pushwait'||st==='push'||(a.tugOff&&api.simT()-a.tugOff<14);
    if(tugOn&&!ground){if(!o.tug)o.tug=makeTug();const hr=a.h*D2R,fx=Math.sin(hr),fy=-Math.cos(hr);let d=T.L/2+4.6,side=0,op=1;
@@ -434,10 +434,28 @@ window.View3D={create(api,host){
    const m=post?post.L.shadow:2048;if(sun.shadow.mapSize.x!==m){sun.shadow.mapSize.set(m,m);sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null}sun2.visible=!!post;far2.x=1e9;renderer.toneMapping=post?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;renderer.shadowMap.needsUpdate=true;
    lmat.color.setScalar(HB);rpts.material.color.setScalar(HB);setPR(post?post.L.pr:WEAK?1.5:DPR()>1?1.5:1);FR.cap=9;FR.size=true;api.gfxNow&&api.gfxNow(post?k:'niedrig',want==='auto')}
   catch(e){console.warn('Grafik',e);post=null;HB=1;sun2.visible=false;lmat.color.setScalar(1);rpts.material.color.setScalar(1);renderer.toneMapping=THREE.ACESFilmicToneMapping;api.gfxNow&&api.gfxNow('niedrig',false)}finally{postBusy=false}}
+ let envK=1,envT=0;const E0=new THREE.Vector3(),HD=new THREE.Color(0xd8e8ff),HN=new THREE.Color(0xc3cfe8),J0=new THREE.Vector3(),JQ=new THREE.Quaternion();
+ // time of day: sun and moon, sky light, lamps, reflections on paint and glass
+ function daylight(t,s){const Z=Licht;Z.set(api.hour?api.hour():13);Z.U.uT.value=t%3600;const w0=Math.min(1,s.dark*1.4),n=Z.S.night,D=Z.U.uDay.value,C=Z.U.uSC.value;sunDir.copy(Z.U.uSD.value);
+  sun.color.r*=C.x;sun.color.g*=C.y;sun.color.b*=C.z;const d=(D.x+D.y+D.z)/3,k=hemi.intensity;hemi.color.copy(HD).lerp(HN,n);const h=hemi.color;hemi.intensity=k*Math.max(d,post?.012+.012*w0:.10);h.r*=D.x/d;h.g*=D.y/d;h.b*=D.z/d;
+  E0.set(h.r,h.g,h.b).multiplyScalar(hemi.intensity*.85);E0.x+=sun.color.r*sun.intensity*.35;E0.y+=sun.color.g*sun.intensity*.35;E0.z+=sun.color.b*sun.intensity*.35;
+  Z.U.uTS.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity*.92);Z.U.uTA.value.set(h.r,h.g,h.b).multiplyScalar(hemi.intensity*1.05);
+  const w=Math.min(1,s.dark+s.fog*300),q=Math.max(w,n);lmat.opacity=.38+.55*q;if(post){lmat.color.setScalar(1+1.6*w*(1-n)+.6*n);lmat.size=(2.4+1.9*n)*Math.max(1,PR*.8);rpts.material.color.setScalar(1.5+1.5*w*(1-n)-.5*n)}if(town){town.visible=n>.03;town.material.opacity=n*.85;town.material.size=7*PR/1;town.material.color.setScalar(post?.9:1)}
+  /* the edges of everything are mixed with the background: it has to be as dark as the sky */if(post)scene.background.multiplyScalar(.006+.994*d);ring.material.opacity=.55-.25*n;ring.material.color.setHex(0x33e6ff).multiplyScalar(1-.86*n);
+  if(!post){const f=.05+.95*d;scene.fog.color.multiplyScalar(f);scene.background.copy(scene.fog.color);scene.userData.dome.material.color.multiplyScalar(f);renderer.toneMappingExposure=1.05+1.6*n}
+  // reflections come from a picture of the day sky: dim them with the light
+  const e=.012+.988*Math.min(1,d);if(Math.abs(e-envK)>.012||n>0&&t-envT>1||t-envT>5){envK=e;envT=t;const f=m=>{if(m.envMap){if(m.userData.e0==null)m.userData.e0=m.envMapIntensity;m.envMapIntensity=m.userData.e0*e}if(m.userData.nacht)m.emissiveIntensity=m.userData.nacht*n*(post?1:1.6)};scene.traverse(o=>{if(o.material)Array.isArray(o.material)?o.material.forEach(f):f(o.material)})}
+  if(!post)return;
+  // the nearest landing and taxi lights, and the nearest hot exhausts
+  const L=post.lamps,X=post.jets;L.e0.copy(E0);L.n=X.n=0;const A=[];for(const o of AC3.values())if(o.a.act&&o.detailed)A.push([o.root.position.distanceToSquared(camera.position),o]);A.sort((a,b)=>a[0]-b[0]);
+  for(const[r2,o]of A){const a=o.a,P=AC3D.SPEC[a.type]||AC3D.SPEC.A320,st=a.st,p=o.root.position,h=a.h*D2R,fx=Math.sin(h),fz=-Math.cos(h),half=P.L?P.L/2:a.T.L/2;
+   if(n>.02&&L.n<10&&o.L&&o.L.landL.visible&&a.alt<900){const big=['final','rollout','roll','climb','ga','lined'].includes(st),i=L.n++;L.p[i].set(p.x+fx*half*.8,p.y+2.6,p.z+fz*half*.8,big?1.5:.7);const y=-.055,l=Math.hypot(1,y);L.d[i].set(fx/l,y/l,fz/l,big?.95:.90)}
+   if(r2<810000&&P.eng&&X.n<8&&!['parked','atStand','pushwait','push'].includes(st)){const pw=['roll','climb','ga'].includes(st)?1:.42;JQ.copy(o.root.quaternion);for(const x of P.eng.x)for(const k of[-1,1]){if(X.n>=8)break;const i=X.n++;J0.set(k*x,P.eng.rear?a.T.fw*.35+2.6:P.eng.d*.5+P.eng.cl,P.eng.rear?half*.72:3.2).applyQuaternion(JQ).add(p);X.p[i].set(J0.x,J0.y,J0.z,pw);X.d[i].set(0,0,1).applyQuaternion(JQ)}}
+   if(L.n>=10&&X.n>=8)break}}
  function applyWeather(dt){if(!WX)return;if(api.gfx&&api.gfx()!==want&&!postBusy){want=api.gfx();setTier(want==='auto'?(WEAK?'niedrig':'hoch'):want)}
   WX.step(api.weather?api.weather():'schoen',dt);const s=WX.s,g=Math.min(1,s.dark*1.5);sun.intensity=(post?1.95:1.55)*s.sun+.02;sun.color.copy(SUN0).lerp(SUNG,g);hemi.groundColor.setHex(post?0x6c675a:0x6f7d52);hemi.intensity=((post?.54:.62)+.62*(1-s.sun))*s.amb*(1-.35*s.dark)+s.flash*.9;
   scene.fog.color.copy(FOG0).lerp(FOGG,g);/* without the pipeline the scene's own fog has to show bad weather */scene.fog.far=post?1e9:Math.min(42000,3/(s.fog+7.2e-5));scene.fog.near=post?9e8:scene.fog.far*.05;scene.background.copy(scene.fog.color);
-  const d=scene.userData.dome;d.visible=!post;d.material.color.setRGB(1-.22*g,1-.32*g,1-.4*g);const q=Math.min(1,s.dark+s.fog*300);lmat.opacity=.38+.55*q;if(post){lmat.color.setScalar(1+1.6*q);rpts.material.color.setScalar(1.5+1.5*q)}}
+  const d=scene.userData.dome;d.visible=!post;d.material.color.setRGB(1-.22*g,1-.32*g,1-.4*g);const q=Math.min(1,s.dark+s.fog*300);lmat.opacity=.38+.55*q;if(post){lmat.color.setScalar(1+1.6*q);rpts.material.color.setScalar(1.5+1.5*q)}daylight(performance.now()/1000,s)}
  // toolbar
  const bar=document.createElement('div');bar.style.cssText='position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;z-index:3';
  const mk=(id,txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.dataset.m=id;b.style.cssText='min-height:36px;border-radius:9px;border:0;padding:0 12px;font:600 14px Barlow,sans-serif;background:#0d1512d9;color:#fff;cursor:pointer';b.onclick=fn;bar.appendChild(b);return b};
