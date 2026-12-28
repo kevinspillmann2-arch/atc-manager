@@ -8,18 +8,31 @@ const E=new THREE.Euler(0,0,0,'YXZ'),Q=new THREE.Quaternion(),V=new THREE.Vector
 const T=(x,y,z,ry=0,rx=0,sx=1,sy=1,sz=1)=>new THREE.Matrix4().compose(V.set(x,y,z),Q.setFromEuler(E.set(rx,ry,0)),K.set(sx,sy,sz)),mul=(a,b)=>new THREE.Matrix4().multiplyMatrices(a,b);
 const DN=new Map([[Int8Array,127],[Uint8Array,255],[Int16Array,32767],[Uint16Array,65535]]),lin=c=>c<=.04045?c/12.92:Math.pow((c+.055)/1.055,2.4);
 function floats(a,m=a.itemSize){const n=a.count,k=a.itemSize,o=new Float32Array(n*m),s=a.isInterleavedBufferAttribute?a.data.array:a.array,st=a.isInterleavedBufferAttribute?a.data.stride:k,of=a.isInterleavedBufferAttribute?a.offset:0,d=a.normalized?DN.get(s.constructor)||1:1;for(let i=0;i<n;i++)for(let j=0;j<m;j++)o[i*m+j]=s[i*st+of+j]/d;return new THREE.BufferAttribute(o,m)}
+// driver's places: x of the driver, side of the middle console, dash (forward, top), height of the windscreen's upper edge; trucks: measured from the front end
+const CAB={gepaeckschlepper:[-.28,1,1.27,1.07,1.74],treppe:[0,1,2.47,1.20,1.80],schlepper:[.78,-1,6.05,1.16,1.95],bus:[-.78,1,6.35,1.26,2.45],catering:[-.63,1,.22,1.45,2.36,1],tankwagen:[-.60,1,.22,1.45,2.29,1],wcwagen:[-.47,1,.22,1.45,2.02,1]};
+/** instruments, screens, radio, levers and sun visors of a cab as one small mesh */
+function instrumente(c,yf){const[x,d,y0,h,top,t]=c,y=t?yf-y0:y0,P=[],N=[],C=[],E=[];
+ const box=(px,py,pz,sx,sy,sz,col,em,rx=0)=>{const g=new THREE.BoxGeometry(sx,sy,sz).toNonIndexed();g.applyMatrix4(T(px,py,-pz,0,rx));P.push(...g.attributes.position.array);N.push(...g.attributes.normal.array);for(let i=0;i<36;i++){C.push(...col);E.push(...em)}};
+ const K=[.022,.023,.026],G=[.10,.105,.11],B=[.03,.17,.28],W=[.72,.73,.70],n0=[.014,0],on=[.35,.9],w=t||h>1.2?.38:.30;
+ box(x,h+.045,y-.03,w,.13,.17,K,n0);box(x,h+.05,y-.122,w*.84,.085,.012,B,on,-.2);box(x-w*.2,h+.052,y-.13,.055,.055,.008,W,[.15,.12],-.2);box(x+w*.2,h+.052,y-.13,.055,.055,.008,W,[.15,.12],-.2);
+ const m=x+d*(w*.5+.17);box(m,h+.075,y-.05,.25,.17,.035,K,n0,-.25);box(m,h+.075,y-.070,.215,.135,.012,B,on,-.25);
+ box(m,h-.07,y-.17,.24,.10,.06,G,n0);for(let i=0;i<5;i++)box(m-.08+i*.04,h-.07,y-.204,.022,.022,.012,i===2?[.75,.10,.05]:W,[.3,i===2?.35:.03]);box(m+d*.10,h-.02,y-.20,.035,.12,.035,K,n0);
+ box(x+d*.30,h-.36,y-.52,.13,.10,.34,G,n0);box(x+d*.30,h-.22,y-.50,.022,.22,.022,K,n0,.15);box(x+d*.30,h-.10,y-.52,.05,.06,.05,K,n0);
+ box(x-d*.02,h+.012,y+.09,.21,.012,.15,W,n0,-.05);box(x,top+.045,y-.10-(top-h)*.18,.36,.07,.018,G,n0,-.8);
+ const g=new THREE.BufferGeometry(),f=(a,k)=>new THREE.BufferAttribute(new Float32Array(a),k);g.setAttribute('position',f(P,3));g.setAttribute('normal',f(N,3));g.setAttribute('color',f(C,3));g.setAttribute('em',f(E,2));return g}
 /** all vehicles; result {G: geometry by key, M: material by key, meta} with keys name.part, name.part_f (far), name.part_glas */
-async function load(env,big){const L=new THREE.GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);const G={},M={},far=Boden3D.pbr(env),glas=new THREE.MeshStandardMaterial({color:0x2a3a40,roughness:.05,metalness:.1,transparent:true,opacity:.40,depthWrite:false,envMap:env,envMapIntensity:1.2,side:THREE.DoubleSide});
+async function load(env,big){const L=new THREE.GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);const G={},M={},far=Boden3D.pbr(env),glas=Licht.scheibe(env,.14);
  const[meta]=await Promise.all([fetch('models/fahrzeuge/teile.json').then(r=>{if(!r.ok)throw new Error('teile.json');return r.json()}),...NAMES.map(async n=>{const g=await L.loadAsync('models/fahrzeuge/'+n+'.glb');let mat=null;g.scene.updateMatrixWorld(true);
   g.scene.traverse(o=>{if(!o.isMesh)return;let p=o;while(p&&!p.name)p=p.parent;const part=p.name,k=n+'.'+part,q=new THREE.BufferGeometry(),A=o.geometry.attributes;q.setAttribute('position',floats(A.position));q.setAttribute('normal',floats(A.normal));if(o.geometry.index)q.setIndex(o.geometry.index);
    if(part.endsWith('_f')){const c=floats(A._farbe,3);for(let i=0;i<c.array.length;i++)c.array[i]=lin(c.array[i]);q.setAttribute('color',c);q.setAttribute('rm',floats(A._rm));M[k]=far}
    else if(part.endsWith('_glas'))M[k]=glas;
-   else{q.setAttribute('uv',floats(A.uv));if(!mat){const s=o.material,small=t=>{if(!t||big||!t.image||t.image.width<=1024)return t;const c=document.createElement('canvas');c.width=c.height=t.image.width/2;c.getContext('2d').drawImage(t.image,0,0,c.width,c.height);t.image=c;return t};mat=new THREE.MeshStandardMaterial({map:small(s.map),roughnessMap:small(s.roughnessMap),metalnessMap:s.metalnessMap,normalMap:s.normalMap||null,normalScale:s.normalScale.clone(),roughness:1,metalness:1,envMap:env,envMapIntensity:.55,side:THREE.DoubleSide});if(mat.map)mat.map.anisotropy=8;Licht.schmutz(mat,'fahrzeug',.95)}M[k]=mat}
+   else{q.setAttribute('uv',floats(A.uv));if(!mat){const s=o.material,small=t=>{if(!t||big||!t.image||t.image.width<=1024)return t;const c=document.createElement('canvas');c.width=c.height=t.image.width/2;c.getContext('2d').drawImage(t.image,0,0,c.width,c.height);t.image=c;return t};mat=new THREE.MeshStandardMaterial({map:small(s.map),roughnessMap:small(s.roughnessMap),metalnessMap:s.metalnessMap,normalMap:s.normalMap||null,normalScale:s.normalScale.clone(),roughness:1,metalness:1,envMap:env,envMapIntensity:.55,side:THREE.DoubleSide});if(mat.map)mat.map.anisotropy=8;Licht.schmutz(mat,'fahrzeug',.5)}M[k]=mat}
    q.applyMatrix4(o.matrixWorld);G[k]=q})})]);
+ const drin=Licht.innen(env);for(const n in CAB){const g=G[n+'.basis_glas'];if(!g)continue;g.computeBoundingBox();G[n+'.basis_innen']=instrumente(CAB[n],-g.boundingBox.min.z);M[n+'.basis_innen']=drin}
  return{G,M,meta}}
 
 function create({scene,api,camera,SPEC,kit}){const{G,M,meta}=kit,F=new Boden3D.Fleet(scene,G,M),SETS={},A=new THREE.Matrix4(),R1=(m,x,y,z)=>mul(m,T(x,y,z));
- let near=true;const add=(k,m)=>{if(near){F.add(k,m);if(G[k+'_glas'])F.add(k+'_glas',m)}else F.add(G[k+'_f']?k+'_f':k,m)};
+ let near=true;const add=(k,m)=>{if(near){F.add(k,m);if(G[k+'_glas'])F.add(k+'_glas',m);if(G[k+'_innen'])F.add(k+'_innen',m)}else F.add(G[k+'_f']?k+'_f':k,m)};
  const wheels=(n,m,s)=>{const W=meta[n].wheels;for(const p in W)for(const[x,f,r]of W[p])add(n+'.'+p,mul(m,T(x,r,-f,0,-s/r)))};
  /** scissor lift: crossed bars between two heights, l = bar length */
  const lift=(n,m,f,xs,h0,h1,l)=>{const c=Math.max(1,Math.ceil((h1-h0)/(l*.86))),h=(h1-h0)/c,a=Math.asin(clamp(h/l,-.95,.95));for(const x of xs)for(let i=0;i<c;i++)for(const s of[-1,1])add(n+'.strebe',mul(m,T(x+s*.06*Math.sign(x),h0+h*(i+.5),-f,0,s*a,1,1,l)))};

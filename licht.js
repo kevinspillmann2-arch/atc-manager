@@ -4,7 +4,7 @@
 const D=Math.PI/180,V=(x,y,z)=>new THREE.Vector3(x,y,z),cl=(v,a,b)=>Math.max(a,Math.min(b,v)),sm=(a,b,x)=>{const t=cl((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const LAT=47.46*D,DEC=-14*D,NOON=12.43,HOUR={morgen:8.1,mittag:13,abend:16.65,nacht:22};
 // uSD direction to the shining body, uSR true sun (also below the horizon), uSC its colour, uDay brightness and tint of the sky light, uAC light on trees from the sky, uNi 0 day … 1 night
-const U={uSD:{value:V(0,.4,1)},uSR:{value:V(0,.4,1)},uSC:{value:V(1,1,1)},uDay:{value:V(1,1,1)},uTS:{value:V(1,1,1)},uTA:{value:V(1,1,1)},uNi:{value:0},uT:{value:0}};
+const U={uSD:{value:V(0,.4,1)},uSR:{value:V(0,.4,1)},uSC:{value:V(1,1,1)},uDay:{value:V(1,1,1)},uTS:{value:V(1,1,1)},uTA:{value:V(1,1,1)},uIA:{value:1},uNi:{value:0},uT:{value:0}};
 const S={hour:13,el:20,night:0,day:1,map:null};
 function dir(el,az,o){return o.set(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)).normalize()}
 /** hour = local time 0…24 */
@@ -45,5 +45,17 @@ function wand(m,nx,ny,on){m.onBeforeCompile=s=>{s.uniforms.uNi=U.uNi;s.uniforms.
 function lampen(L){const c=document.createElement('canvas');c.width=1180;c.height=1400;const x=c.getContext('2d'),k=.2;x.fillStyle='#000';x.fillRect(0,0,c.width,c.height);x.globalCompositeOperation='lighter';
  for(const[px,pz,r,q,s]of L){const X=(px+2600)*k,Z=(pz+4000)*k,R=r*k;if(X<-R||Z<-R||X>c.width+R||Z>c.height+R)continue;const g=x.createRadialGradient(X,Z,0,X,Z,R),C=a=>`rgba(${q.map(v=>Math.round(v*255)).join()},${(a*s).toFixed(3)})`;g.addColorStop(0,C(1));g.addColorStop(.3,C(.62));g.addColorStop(.6,C(.22));g.addColorStop(1,C(0));x.fillStyle=g;x.fillRect(X-R,Z-R,2*R,2*R)}
  const t=new THREE.CanvasTexture(c);t.flipY=false;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;S.map&&S.map.dispose();S.map=t}
-set(13);window.Licht={U,S,HOUR,set,schmutz,wand,lampen,NOISE};
+/** window glass: see-through, only its reflections are added; dark = share of light it swallows */
+function scheibe(env,dark=.20){const m=new THREE.MeshStandardMaterial({color:0x0b1113,roughness:.035,metalness:0,transparent:true,depthWrite:false,envMap:env,envMapIntensity:.75,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
+ m.onBeforeCompile=s=>{s.uniforms.uGl={value:dark};s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uGl;').replace('#include <output_fragment>',`float gF=pow(1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.),5.);gl_FragColor=vec4(reflectedLight.directSpecular+reflectedLight.indirectSpecular+(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)*uGl,clamp(uGl+gF*.75,0.,1.));`)};
+ m.customProgramCacheKey=()=>'scheibe';m.userData.dirt='scheibe'+dark;return m}
+/** cabins and flight decks behind the glass: little daylight, own light after dark; attribute em = (after dark, always) */
+function innen(env){const m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:0,envMap:env||null,envMapIntensity:.12,side:THREE.DoubleSide});
+ m.onBeforeCompile=s=>{s.uniforms.uNi=U.uNi;s.uniforms.uIA=U.uIA;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 em;varying vec2 vEm;varying float vRi;').replace('#include <begin_vertex>','#include <begin_vertex>\nvEm=em;vRi=.50+.42*abs(normal.z)+.30*normal.y;');
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vEm;varying float vRi;uniform float uNi,uIA;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*(vec3(1.,.80,.56)*vEm.x*vRi*uNi*.75+vEm.y);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectDiffuse*=.42*vRi;reflectedLight.directDiffuse*=.05;reflectedLight.indirectSpecular*=.5;').replace('#include <output_fragment>','#include <output_fragment>\ngl_FragColor.a=uIA;')};
+ m.customProgramCacheKey=()=>'innen';return m}
+const EM={in_wall:[1,0],in_bin:[1,0],in_seat:[.9,0],in_head:[.9,0],in_floor:[.5,0],in_screen:[.5,.9],in_light:[.06,0]};
+/** draw call attributes of the interior parts */
+const glimm=n=>EM[n]||[.014,0];
+set(13);window.Licht={U,S,HOUR,set,schmutz,wand,lampen,scheibe,innen,glimm,NOISE};
 })();

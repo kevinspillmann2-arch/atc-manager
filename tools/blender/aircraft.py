@@ -53,12 +53,15 @@ SPEC = {
 SPEC['A20N'] = dict(SPEC['A320'], eng=dict(x=5.75, s=11.35, d=2.53, z=1.76, k='n', n=18))
 
 import fleet; fleet.add_all(SPEC)
+import innen
 
 # ---------------------------------------------------------------- materials
 MATS = {  # base colour (linear-ish sRGB), metallic, roughness, clearcoat
  'body':((.86,.87,.88),0,.28,.6),'tail':((.62,.02,.05),0,.28,.35),'engine':((.86,.87,.88),0,.28,.6),'winglet':((.62,.02,.05),0,.26,.7),
  'wing':((.50,.53,.56),.0,.42,0),'slat':((.62,.64,.66),.85,.36,0),'lip':((.82,.83,.85),1,.16,0),'metal':((.42,.41,.40),1,.38,0),'hot':((.20,.185,.17),1,.45,0),
  'glass':((.012,.016,.021),0,.05,0),'cabin':((.02,.025,.032),0,.08,0),'seal':((.10,.105,.11),0,.5,0),'frame':((.55,.57,.59),.3,.4,0),'mask':((.012,.013,.015),0,.55,.0),'dark':((.018,.019,.021),0,.8,0),
+ 'blind':((.70,.71,.70),0,.7,0),'in_wall':((.66,.66,.64),0,.8,0),'in_bin':((.74,.74,.72),0,.7,0),'in_floor':((.055,.065,.085),0,.95,0),'in_seat':((.10,.16,.30),0,.9,0),'in_head':((.62,.63,.65),0,.9,0),
+ 'in_deck':((.25,.27,.28),0,.8,0),'in_panel':((.13,.14,.15),0,.75,0),'in_dark':((.02,.021,.023),0,.85,0),'in_screen':((.03,.16,.26),0,.3,0),'in_light':((.75,.76,.74),0,.6,0),'in_fur':((.30,.27,.23),0,.95,0),'in_shirt':((.80,.82,.85),0,.85,0),'in_skin':((.58,.36,.25),0,.7,0),'in_hair':((.045,.03,.02),0,.8,0),
  'liner':((.30,.31,.33),.2,.55,0),'fan':((.085,.09,.10),.9,.30,0),'white':((.85,.85,.85),0,.35,0),'tyre':((.022,.022,.024),0,.82,0),'hub':((.60,.61,.62),.7,.38,0),
  'strut':((.60,.62,.63),.2,.42,0),'chrome':((.88,.88,.9),1,.08,0),'hyd':((.05,.05,.055),0,.5,0),'red':((.7,.01,.01),0,.2,0),'green':((.0,.45,.1),0,.2,0),'lamp':((.95,.95,.92),0,.08,0)}
 
@@ -135,8 +138,8 @@ def lathe(o, prof, c, mat, n=48, axis='s', shape=None, close=False):
 
 # ---------------------------------------------------------------- airframe
 class Craft:
-    def __init__(c, name):
-        c.P = P = SPEC[name]; c.name = name; c.objs = []; c.R = P['tail'][0][1]; c.k = c.R/2.05; c.nl = P['nose'][-1][0]
+    def __init__(c, name, far=False):
+        c.far = far; c.holes = []; c.P = P = SPEC[name]; c.name = name; c.objs = []; c.R = P['tail'][0][1]; c.k = c.R/2.05; c.nl = P['nose'][-1][0]
         pts = np.array(P['nose']+P['tail']); s = np.concatenate([[0], pts[:, 0]]); u = np.sqrt(s)
         nn = len(P['nose']); mid = s[nn]  # constant section between nose and tail
         def prof(k, tip):
@@ -171,6 +174,16 @@ class Craft:
         if tile: a, b = Q.min(0), Q.max(0); uv = np.array(tile[:2])+(P2-a)/(b-a)*np.array(tile[2:])  # tile of the pane atlas: u0, v0, width, height
         f = grid(rings, n, True)+[((rings-1)*n+i, (rings-1)*n+(i+1) % n, len(V)-1) for i in range(n)]
         o.add(V, f, mat, uv, outward=lambda p: np.array([p[0], (p[1]-6)*.6 if p[1] < 5 else 0, p[2]-c.P['Hc']]))
+    def band(c, o, a, b, mapf, mat, off):
+        n = len(a); o.add(np.vstack([mapf(np.asarray(a), off), mapf(np.asarray(b), off)]), [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)], mat, outward=lambda p: np.array([p[0], (p[1]-6)*.6 if p[1] < 5 else 0, p[2]-c.P['Hc']]))
+    def interior(c, o):
+        P = c.P; K = P['cockpit']; nc = len(c.holes)-2*c.np_; cab, pan = c.holes[:nc], c.holes[nc:]; i = c.o('innen'); s_end = max(h[:, 0].max() for h in pan)
+        sb, zf = innen.deck(c, i, box, tube, c.wsc, s_end, P['cockpit'].get('yoke', c.name[0] == 'B' and c.name[:3] != 'BCS' or c.name[0] in 'EC')); end = innen.cabin(c, i, box, sb+.05)
+        lo = min(r['z'] for r in (P['win'].get('rows') or [P['win']]))-1.0; s0 = min(h[:, 0].min() for h in pan)-.05
+        for a, b, H, z, mat, d, k in ((s0, sb, pan, zf-.02, 'in_deck', .055, 9), (sb+.05, end, cab, lo, 'in_wall', .085, 26)):
+            m = (a+b)/2; tm = float(c.th_at(m, z)); V, f, uv, N = innen.skin(c, np.linspace(a, b, k), np.linspace(-tm, tm, 29), H, -d, True); g = c.o('wand'+mat[3:]); g.add(V, f, mat); g.nrm = N
+            for h in H: innen.tunnel(c, i, h, d, 'in_dark' if H is pan else 'in_bin')
+        innen.wall(c, i, end, 'in_wall', .11, lo)
     def ring(c, o, inner, outer, mapf, mat, off):
         n = len(inner); V = np.vstack([mapf(np.asarray(inner), off*.4), mapf(np.asarray(outer), 0.001), mapf((np.asarray(inner)+outer)/2, off)])
         f = [(i, (i+1) % n, 2*n+(i+1) % n, 2*n+i) for i in range(n)]+[(2*n+i, 2*n+(i+1) % n, n+(i+1) % n, n+i) for i in range(n)]
@@ -179,12 +192,11 @@ class Craft:
     def fuselage(c):
         P = c.P; o = c.o('body'); Lf = P['Lf']; F = P['fair']['s']
         S = np.unique(np.concatenate([np.linspace(0, 1, 26)**2*2.8, np.linspace(1.15, 3.6, 62), np.linspace(2.8, c.nl, 26), np.linspace(c.nl, F[0], 5), np.linspace(F[0], F[1], 12), np.linspace(F[1], F[2], 8), np.linspace(F[2], F[3], 14), np.linspace(F[3], Lf, 28)])); S[0] = 0
-        n = 80; th = np.linspace(-math.pi, math.pi, n+1); V = c.fus(S[:, None], th[None]).reshape(-1, 3)
-        uv = np.stack(np.broadcast_arrays(S[:, None]/Lf, (th[None]+math.pi)/2/math.pi), -1).reshape(-1, 2)
-        o.add(V, grid(len(S), n+1), 'body', uv, outward=lambda p: np.array([p[0], -.3 if p[1] < 1 else 0, p[2]-P['Hc']]))
+        n = 80; th = np.linspace(-math.pi, math.pi, n+1); th_ = th
         # APU exhaust
         e = c.fus(np.full(33, Lf), np.linspace(0, 2*math.pi, 33))[:-1]; m = e.mean(0); loft(o, [e, m+(e-m)*.86+[0, .05, 0], m+(e-m)*.8+[0, -.5, 0]], 'metal', False, True)
-        c.windows(o)
+        c.windows(o); V, f, uv, N = innen.skin(c, S, th_, c.holes); k = c.o('haut'); k.add(V, f, 'body', uv); k.nrm = N
+        if not c.far: c.interior(o)
         # aerials, probes, beacons, drains
         def blade(s, top, h=.34, l=.34):
             z = P['Hc']+(c.top(s) if top else c.fus(s, math.pi)[2]-P['Hc']); d = 1 if top else -1; t = np.linspace(0, 2*math.pi, 12, endpoint=False)
@@ -202,7 +214,7 @@ class Craft:
             d = 1 if z > 0 else -1; lathe_v(o, [(0, .10), (.06, .095), (.11, .06), (.125, .004)], (0, s, P['Hc']+float(z)-.02*d), 'red', d)
 
     def windows(c, o):
-        P = c.P; W = P['win']; t = np.linspace(0, 2*math.pi, 20, endpoint=False); se = lambda w, h, n=3.4: np.stack([np.sign(np.cos(t))*np.abs(np.cos(t))**(2/n)*w/2, np.sign(np.sin(t))*np.abs(np.sin(t))**(2/n)*h/2], 1)
+        P = c.P; W = P['win']; t = np.linspace(0, 2*math.pi, 16, endpoint=False); se = lambda w, h, n=3.4: np.stack([np.sign(np.cos(t))*np.abs(np.cos(t))**(2/n)*w/2, np.sign(np.sin(t))*np.abs(np.sin(t))**(2/n)*h/2], 1)
         ss, allw = [], []
         for W_ in W.get('rows') or [W]:
             skip = [(d[0], d[1]/2+.19) for d in P['doors'] if abs(d[3]-W_['z']) < 1]; n = int((W_['b']-W_['a'])/W['p'])+1
@@ -213,7 +225,11 @@ class Craft:
             rnd_ = np.random.default_rng(11 if sg > 0 else 5)
             for i, (s, z, w, h) in enumerate(allw):
                 k = 0 if i >= len(ss) else rnd_.choice(6, p=[.40, .20, .13, .11, .06, .10])  # open, open with seat, blinds pulled by different amounts
-                a = se(w, h)+[s, z]; b = se(w+.018, h+.018)+[s, z]; c.patch(o, a, m, 'cabin', .003, 2, (k/6+.003, .505, 1/6-.006, .49)); c.ring(o, a, b, m, 'seal', .005); c.ring(o, b, se(w+.062, h+.062)+[s, z], m, 'frame', .008)
+                a = se(w, h)+[s, z]; b = se(w+.018, h+.018)+[s, z]; c.patch(o, a, m, 'cabin', .003 if c.far else -.012, 1)
+                if not c.far:
+                    h_ = np.stack([a[:, 0], sg*c.th_at(a[:, 0], a[:, 1])], 1); c.holes.append(h_)
+                    if k > 1: zt = z+h/2; fr_ = (0, 0, .30, .55, .80, 1.)[k]; c.patch(o, np.stack([a[:, 0], np.maximum(a[:, 1], zt-fr_*h)], 1), m, 'blind', -.035, 1)
+                c.ring(o, a, b, m, 'seal', .005); c.ring(o, b, se(w+.062, h+.062)+[s, z], m, 'frame', .008)
         # flight deck glazing: front panes are drawn in the front view, side panes in the side view
         K = P['cockpit']
         def rnd(poly, rs, k=5, sub=5):
@@ -237,6 +253,7 @@ class Craft:
         for _ in range(8):  # ... and must not run out into a point on the nose: limit its sweep
             if math.atan2(float(c.s_front(*fr[1]))-float(c.s_front(*fr[0])), fr[1][0]-fr[0][0]) < math.radians(29): break
             fr[0] = (fr[0][0], fr[0][1]+.01*c.k)
+        c.wsc = fr; c.np_ = 2+(s2 is not None)
         for sg in (-1, 1):
             def mf(q, off, sg=sg):
                 x = np.maximum(q[:, 0], 0.); s = c.s_front(x, q[:, 1]); T, B, Wd = c.top(s), c.bot(s), c.hw(s); th = np.arctan2(x/Wd, (q[:, 1]-(T+B)/2)/((T-B)/2)); return c.fus(s, sg*th, off)
@@ -244,8 +261,11 @@ class Craft:
             for k, (poly, mp) in enumerate(((fr, mf), (s1, ms), (s2, ms))):
                 if poly is None: continue
                 q = rnd(poly, K['r'][k]); e1, e2 = grow(q, .020), grow(q, .048)
-                if K.get('mask'): c.patch(o, grow(q, K['mask']), mp, 'mask', .010, 7)
-                c.patch(o, q, mp, 'glass', .020 if K.get('mask') else .007, 7, (k/3+.003, .005, 1/3-.006, .49)); c.ring(o, q, e1, mp, 'seal', .024 if K.get('mask') else .011); c.ring(o, e1, e2, mp, K['frame'], .026 if K.get('mask') else .012 if K['frame'] == 'frame' else .008)
+                if K.get('mask'):
+                    if c.far: c.patch(o, grow(q, K['mask']), mp, 'mask', .010, 7)
+                    else: G_ = [grow(q, K['mask']*u) for u in (.02, .35, .7, 1.)]; [c.band(o, x_, y_, mp, 'mask', .010) for x_, y_ in zip(G_, G_[1:])]
+                if not c.far: v_ = mp(q, 0.); sq = c.s_front(np.maximum(q[:, 0], 0.), q[:, 1]) if k == 0 else q[:, 0]; Tq, Bq, Wq = c.top(sq), c.bot(sq), c.hw(sq); c.holes.append(np.stack([sq, sg*(np.arctan2(np.maximum(q[:, 0], 0.)/Wq, (q[:, 1]-(Tq+Bq)/2)/((Tq-Bq)/2)) if k == 0 else c.th_at(sq, q[:, 1]))], 1)); c.panes_n = len(c.holes)
+                c.patch(o, q, mp, 'glass', (.020 if K.get('mask') else .007) if c.far else -.004, 5); c.ring(o, q, e1, mp, 'seal', .024 if K.get('mask') else .011); c.ring(o, e1, e2, mp, K['frame'], .026 if K.get('mask') else .012 if K['frame'] == 'frame' else .008)
                 for t_ in range(0, len(e1), 3):  # retaining screws
                     v = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0125)[0]; n_ = mp((e1[t_:t_+1]+e2[t_:t_+1])/2, .0165)[0]; tube(o, v, n_, .006, 'seal', n=6)
             # wiper parked along the lower edge, following the glass
@@ -469,27 +489,6 @@ class Craft:
             ax = M['d']/2; th = math.pi-math.asin(min(.9, abs(X)/c.R)); top = float(c.fus(s, th)[2])+.35; o = c.o(nm, (X, s, top)); tube(o, (X, s, top), (X, s, ax+.55), .14*kg, 'strut'); tube(o, (X, s, ax+.55), (X, s, ax), .09*kg, 'chrome'); c.bogie(o, X, s, M['d'], w, .38*M['d']); tube(o, (X, s, ax+.8), (X, s-1.1, top), .06*kg, 'strut', n=10)
 
     # ------------------------------------------------ textures
-    def panes(c, save):
-        """atlas behind the glass, row 0 = lower edge. Upper half: six cabin windows, lower half: windscreen, sliding window, aft window"""
-        from scipy.ndimage import gaussian_filter
-        A = np.zeros((1024, 1536, 3), np.float32); col = lambda *v: np.array(v, np.float32)/255; mix = lambda a, b, k: a*(1-k[..., None])+b*k[..., None]
-        v, u = np.meshgrid((np.arange(512)+.5)/512, (np.arange(256)+.5)/256, indexing='ij'); x, y = (u-.5)*2, (v-.5)*2
-        for k, (seat, blind) in enumerate([(0, 0), (1, 0), (0, .30), (0, .55), (1, .16), (0, .97)]):
-            t = mix(col(20, 25, 31)[None, None], col(58, 66, 72), smooth(-.2, -1, y)*.8); t = mix(t, col(70, 84, 96), np.exp(-((x-.25)/.35)**2-((y-.15)/.5)**2)*.35)  # cabin, daylight from the far side
-            if seat: d = np.maximum(np.abs(x+.28)/.42, np.abs(y+.75)/.85); t = mix(t, col(34, 44, 66), 1-smooth(.85, 1.02, d))
-            if blind: e = 1-2*blind; t = mix(t, col(196, 197, 194)*(.80+.2*smooth(e, 1, y))[..., None], smooth(e-.012, e+.012, y)); t = mix(t, col(120, 121, 120), np.exp(-((y-e-.05)/.02)**2)*.8)
-            r = (np.abs(x)**3.4+np.abs(y)**3.4)**(1/3.4); lit = .42+.38*smooth(.3, -1, y)-.30*smooth(.2, 1, y); t = mix(t, col(178, 178, 172)*lit[..., None], smooth(.76, .80, r)); t = mix(t, col(16, 18, 20), np.exp(-((r-.775)/.022)**2)*.8)  # moulded reveal = visible depth
-            t *= (1-.35*smooth(.55, 1, y))[..., None]; A[512:, k*256:(k+1)*256] = t
-        v, u = np.meshgrid((np.arange(512)+.5)/512, (np.arange(512)+.5)/512, indexing='ij')
-        def rrect(cx, cy, w, h, r=.03, b=.012): q, t = np.abs(u-cx)-w/2+r, np.abs(v-cy)-h/2+r; return 1-smooth(-b, b, np.minimum(np.maximum(q, t), 0)+np.hypot(np.maximum(q, 0), np.maximum(t, 0))-r)
-        base = mix(col(38, 47, 52)[None, None], col(17, 21, 25), smooth(.45, 1, v))
-        t = base.copy(); t = mix(t, col(74, 90, 98), rrect(.80, .62, .34, .36, .05, .05)*.7)  # windscreen: far side window, seat, glareshield, sun visor
-        t = mix(t, col(20, 23, 27), rrect(.50, .40, .30, .62, .10)); t = mix(t, col(27, 31, 35), rrect(.50, .72, .20, .20, .07)); t = mix(t, col(9, 10, 12), 1-smooth(.20, .23, v+.05*np.cos(u*3))); t = mix(t, col(34, 38, 40), np.exp(-((v+.05*np.cos(u*3)-.235)/.008)**2)); t = mix(t, col(46, 58, 56), rrect(.62, .90, .42, .10, .02)*.7); F0 = t
-        t = base.copy(); t = mix(t, col(88, 105, 113), rrect(.52, .60, .62, .52, .06, .04)*.75); t = mix(t, col(19, 22, 26), rrect(.70, .34, .30, .74, .09)); t = mix(t, col(24, 27, 31), rrect(.70, .74, .19, .20, .06)); t = mix(t, col(12, 13, 15), 1-smooth(.12, .14, v)); F1 = mix(t, col(30, 33, 36), rrect(.97, .5, .05, 1.1, .01))
-        t = base.copy(); t = mix(t, col(64, 77, 84), rrect(.40, .60, .50, .46, .06, .05)*.7); t = mix(t, col(20, 23, 27), rrect(.12, .38, .26, .80, .08)); F2 = mix(t, col(12, 13, 15), 1-smooth(.12, .14, v))
-        for k, t in enumerate((F0, F1, F2)): A[:512, k*512:(k+1)*512] = t*c.P['cockpit']['tint'][k]*(1-.35*smooth(.8, 1, v))[..., None]
-        save(np.stack([gaussian_filter(A[..., i], .6) for i in range(3)], -1), 'panes.jpg')
-
     def textures(c, out, w=4096):
         P = c.P; h = w//2; Lf = P['Lf']; S = (np.arange(w)+.5)/w*Lf; V = (np.arange(h)+.5)/h; TH = V*2*math.pi-math.pi; s, th = np.meshgrid(S, TH); z = ((c.top(S)+c.bot(S))/2)[None]+((c.top(S)-c.bot(S))/2)[None]*np.cos(th); rz = c.hw(S)[None]+.05
         px = Lf/w; img = np.full((h, w), .90, np.float32); hgt = np.zeros((h, w), np.float32); rng = np.random.default_rng(7)
@@ -515,7 +514,6 @@ class Craft:
         save = lambda a, n: Image.fromarray((np.clip(a, 0, 1)[::-1]*255).astype(np.uint8)).save(os.path.join(out, n), quality=88)
         nm = lambda g_, k: (lambda gy, gx: np.stack([.5-gx*k, .5-gy*k, np.ones_like(gx)], -1))(*np.gradient(gaussian_filter(g_, .7)))
         save(rgb, 'body.jpg'); save(nm(hgt, .28), 'body_n.jpg')
-        c.panes(save)
         # wing: planar atlas, lower half of the image = upper skin
         W = P['wing']; w2, h2 = 3072, 2048; x = (np.arange(w2)+.5)/w2*W['b']*1.032; v = (np.arange(h2//2)+.5)/(h2//2)*c.sp+W['le']-1.4; xx, ss = np.meshgrid(x, v); le, te = c.le(x)[None], c.te(x)[None]; u = (ss-le)/(te-le); ch = te-le; px = c.sp/(h2//2); halves = []; hs = []
         for up in (True, False):
@@ -536,24 +534,24 @@ def lathe_v(o, prof, c, mat, d=1, n=20):
     t = np.linspace(0, 2*math.pi, n, endpoint=False); loft(o, [np.stack([c[0]+np.sin(t)*r, c[1]+np.cos(t)*r*1.6, np.full(n, c[2]+d*z)], 1) for z, r in prof], mat)
 
 def build(name, out):
+    build_one(name, out, True); build_one(name, out)
+def build_one(name, out, far=False):
     os.makedirs(out, exist_ok=True); tx = os.path.join(out, name+'_tex'); os.makedirs(tx, exist_ok=True)
-    c = Craft(name); c.fuselage(); c.wing(); [c.engine(m, p_, str(i) if i else '') for i, p_ in enumerate(c.P.get('engs') or [None]) for m in (-1, 1)]; c.tail(); c.gear(); c.textures(tx)
-    bpy.ops.wm.read_factory_settings(use_empty=True); img = lambda n: bpy.data.images.load(os.path.join(tx, n)); used = {m for o in c.objs for m in o.m}; img_panes = img('panes.jpg')
-    mats = {m: material(m, img(m+'.jpg'), img(m+'_n.jpg')) if m in ('body', 'wing') else material(m, img_panes) if m in ('glass', 'cabin') else material(m) for m in used}
+    c = Craft(name, far); c.fuselage(); c.wing(); [c.engine(m, p_, str(i) if i else '') for i, p_ in enumerate(c.P.get('engs') or [None]) for m in (-1, 1)]; c.tail(); c.gear(); far or c.textures(tx)
+    bpy.ops.wm.read_factory_settings(use_empty=True); img = lambda n: bpy.data.images.load(os.path.join(tx, n)); used = {m for o in c.objs for m in o.m}
+    mats = {m: material(m, img(m+'.jpg'), img(m+'_n.jpg')) if m in ('body', 'wing') and not far else material(m) for m in used}
     root = bpy.data.objects.new(name, None); bpy.context.scene.collection.objects.link(root); L = c.P['L']; tris = 0
     conv = lambda v: np.stack([v[..., 0], L/2-v[..., 1], v[..., 2]], -1)
     for o in c.objs:
         V = conv(np.vstack(o.v))-(piv := conv(o.pivot) if np.any(o.pivot) else np.zeros(3)); me = bpy.data.meshes.new(o.name); me.from_pydata(V.tolist(), [], [q[::-1] for q in o.f]); names = sorted(set(o.m))
         for m in names: me.materials.append(mats[m])
         me.polygons.foreach_set('material_index', [names.index(m) for m in o.m]); me.polygons.foreach_set('use_smooth', [not f for f in o.flat]); uv = np.vstack(o.uv); l = me.uv_layers.new(name='UV'); idx = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', idx); l.data.foreach_set('uv', uv[idx].ravel()); me.update(); me.validate()
-        if o.name == 'body':  # weld the nose tip so that it shades smoothly
-            import bmesh
-            bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if v.co.y > L/2-1e-4], dist=.001); bm.to_mesh(me); bm.free()
+        if hasattr(o, 'nrm'): me.normals_split_custom_set_from_vertices((o.nrm*[1, -1, 1]).tolist())
         ob = bpy.data.objects.new(o.name, me); bpy.context.scene.collection.objects.link(ob); ob.parent = root; ob.location = piv.tolist(); tris += sum(len(q)-2 for q in o.f)
         if hasattr(o, 'axis'): a = np.array([o.axis[0], -o.axis[1], o.axis[2]]); a /= np.linalg.norm(a); ob['axis'] = [float(a[0]), float(a[2]), float(-a[1])]  # in glTF coordinates
     P = c.P; root['L'] = L; root['Hc'] = P['Hc']; print(name, 'triangles', tris, 'objects', len(c.objs))
-    bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, name+'.blend')))
-    bpy.ops.export_scene.gltf(filepath=os.path.join(out, name+'.glb'), export_format='GLB', export_extras=True, export_yup=True, export_image_format='AUTO')
-    print('glb', os.path.getsize(os.path.join(out, name+'.glb'))//1024, 'kB')
+    far or bpy.ops.file.pack_all(); far or bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, name+('_far' if far else '')+'.blend')))
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out, name+('_far' if far else '')+'.glb'), export_format='GLB', export_extras=True, export_yup=True, export_image_format='AUTO')
+    print('glb', os.path.getsize(os.path.join(out, name+('_far' if far else '')+'.glb'))//1024, 'kB')
 
 if __name__ == '__main__': build(sys.argv[1], sys.argv[2])

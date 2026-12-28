@@ -11,6 +11,7 @@ python sync_game.py
 ```
 
 - `aircraft.py`: Geometrie und Texturen, dazu die Masse von A320, A320neo und 737-800
+- `innen.py`: Fensteröffnungen, Cockpit und Kabine. Jeder Typ wird zweimal gebaut: mit Innenraum und als `<TYP>_far.glb` ohne.
 - `fleet.py`: die übrigen Typen (Flugzeugfamilien, Flügelspitzen, Triebwerke)
 - `measured.py`, `profiles.json`: Masse und Rumpfumrisse aus den öffentlichen Flughafen-Planungsunterlagen der Hersteller. Für A220 und A380 lag keine Zeichnung vor, sie beruhen auf den Hauptabmessungen. Die Nasen von A220, A350 und A380 sind an Seitenfotos echter Flugzeuge gemessen. Die Unterkante der Frontscheiben fällt nie zur Mitte hin ab (`windows` in `aircraft.py`).
 - `sync_game.py`: überträgt Höhe, Flügel, Fahrwerk, Triebwerke und Türen nach `models3d.js`

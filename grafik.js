@@ -99,7 +99,7 @@ const COPY='precision highp float;uniform sampler2D tA;varying vec2 vUv;void mai
 // ---------- final picture
 const FIN=HEAD+CLOUD+`uniform sampler2D tGI,tSSR,tCl,tB;uniform float uGI,uRe,uBl,uCS;uniform sampler2D tLM;uniform vec3 uE0;uniform vec4 uLp[10],uLd[10];uniform int uLn;
 const vec3 BRAY=vec3(5.8e-6,13.5e-6,30e-6);float gm(vec2 u){float q=rawD(u);return q>.99999?0.:smoothstep(.11,.06,abs(uCam.y+ray(u).y*(exp2(q*uL)-1.)-.03));}
-void main(){vec3 c=clamp(texture2D(tC,vUv).rgb,vec3(0.),vec3(80.));float r=rawD(vUv);bool sky=r>.99999;float w=exp2(r*uL)-1.;vec3 v=ray(vUv),d=normalize(v);float dist=w*length(v);
+void main(){vec4 c4=texture2D(tC,vUv);vec3 c=clamp(c4.rgb,vec3(0.),vec3(80.));float r=rawD(vUv);bool sky=r>.99999;float w=exp2(r*uL)-1.;vec3 v=ray(vUv),d=normalize(v);float dist=w*length(v);
  vec2 ct=1./vec2(textureSize(tCl,0));vec4 cl=(texture2D(tCl,vUv)*2.+texture2D(tCl,vUv+ct*vec2(.9,.35))+texture2D(tCl,vUv-ct*vec2(.9,.35))+texture2D(tCl,vUv+ct*vec2(-.35,.9))+texture2D(tCl,vUv-ct*vec2(-.35,.9)))/6.;
  if(sky){c=skyC(d);float m=dot(d,uSR);if(uNi>.3&&d.y>0.){vec3 q=d*170.,i=floor(q);float h=fract(sin(dot(i,vec3(127.1,311.7,74.7)))*43758.55);if(h>.985){float r=length(q-i-.5);c+=vec3(.9,.95,1.)*smoothstep(.34,.0,r)*(h-.985)*(h-.985)*900.*smoothstep(.3,.9,uNi)*smoothstep(.02,.25,d.y);}float o=dot(d,uSun);c+=vec3(.95,.97,1.)*(.9*smoothstep(.99995,.99997,o)+.02*pow(max(o,0.),600.))*step(uSC.r,.1)*uNi;}
   c+=vec3(1.,.86,.66)*uSC*uSunI*(26.*smoothstep(.99994,.99998,m)+.5*pow(max(m,0.),900.)+.16*pow(max(m,0.),28.));c=c*cl.a+cl.rgb;}
@@ -107,7 +107,7 @@ void main(){vec3 c=clamp(texture2D(tC,vUv).rgb,vec3(0.),vec3(80.));float r=rawD(
   // lamps: at night the picture itself says how much light a surface throws back
   if(uNi>.01&&w<9000.){vec3 al=c/uE0;float am=max(al.r,max(al.g,al.b));al*=1.05/(1.+am*am*.25);vec3 li=vec3(0.);vec2 q=(p.xz+vec2(2600.,4000.))/vec2(5900.,7000.);if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.)li=texture2D(tLM,q).rgb*smoothstep(30.,7.,p.y);li=li/(1.+li*.9)*.45;
    for(int i=0;i<10;i++){if(i>=uLn)break;vec3 k=p-uLp[i].xyz;float l=length(k),a=dot(k/max(l,.01),uLd[i].xyz);if(a>uLd[i].w)li+=vec3(1.,.95,.86)*uLp[i].w*smoothstep(uLd[i].w,mix(uLd[i].w,1.,.55),a)/(1.+l*l*.0011)*smoothstep(1.5,7.,l);}
-   c+=al*li*uNi*mix(1.,.55,uWet*g);}
+   c+=al*li*uNi*mix(1.,.55,uWet*g)*clamp(c4.a,0.,1.);/* alpha 0: inside a cabin, no flood light there */}
   if(uGI>0.){vec4 q=texture2D(tGI,vUv);vec3 al=c/(max(c.r,max(c.g,c.b))+.35);c=c*mix(1.,q.a,uGI)+al*q.rgb*uGI;}
   if(uCS>0.&&p.y<uBase&&w<16000.){vec3 q=p+uSun*((mix(uBase,uTop,.25)-p.y)/uSun.y);float s=smoothstep(1.1-uCov,1.4-uCov,cov2(q.xz));c*=mix(1.,.56,s*uCS*uSunI*smoothstep(16000.,9000.,w));}
   c*=mix(1.,.6,uWet*g);
