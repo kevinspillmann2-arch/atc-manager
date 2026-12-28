@@ -54,7 +54,7 @@ function innen(env){const m=new THREE.MeshStandardMaterial({vertexColors:true,ro
  m.onBeforeCompile=s=>{s.uniforms.uNi=U.uNi;s.uniforms.uIA=U.uIA;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 em;varying vec2 vEm;varying float vRi;').replace('#include <begin_vertex>','#include <begin_vertex>\nvEm=em;vRi=.50+.42*abs(normal.z)+.30*normal.y;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vEm;varying float vRi;uniform float uNi,uIA;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*(vec3(1.,.80,.56)*vEm.x*vRi*uNi*.75+vEm.y);').replace('#include <aomap_fragment>','#include <aomap_fragment>\nreflectedLight.indirectDiffuse*=.42*vRi;reflectedLight.directDiffuse*=.05;reflectedLight.indirectSpecular*=.5;').replace('#include <output_fragment>','#include <output_fragment>\ngl_FragColor.a=uIA;')};
  m.customProgramCacheKey=()=>'innen';return m}
-const EM={in_wall:[1,0],in_bin:[1,0],in_seat:[.9,0],in_head:[.9,0],in_floor:[.5,0],in_screen:[.5,.9],in_light:[.06,0]};
+const EM={in_wall:[1,0],in_bin:[1,0],in_seat:[.9,0],in_head:[.9,0],in_floor:[.5,0],in_hold:[.7,0],in_rim:[.5,0],in_door:[.8,0],in_box:[.6,0],in_bag1:[.6,0],in_bag2:[.6,0],in_bag3:[.6,0],in_screen:[.5,.9],in_light:[.06,0]};
 /** draw call attributes of the interior parts */
 const glimm=n=>EM[n]||[.014,0];
 set(13);window.Licht={U,S,HOUR,set,schmutz,wand,lampen,scheibe,innen,glimm,NOISE};

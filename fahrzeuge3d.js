@@ -38,10 +38,10 @@ function create({scene,api,camera,SPEC,kit}){const{G,M,meta}=kit,F=new Boden3D.F
  const lift=(n,m,f,xs,h0,h1,l)=>{const c=Math.max(1,Math.ceil((h1-h0)/(l*.86))),h=(h1-h0)/c,a=Math.asin(clamp(h/l,-.95,.95));for(const x of xs)for(let i=0;i<c;i++)for(const s of[-1,1])add(n+'.strebe',mul(m,T(x+s*.06*Math.sign(x),h0+h*(i+.5),-f,0,s*a,1,1,l)))};
  const mt=meta.treppe,ml=meta.lader,mc=meta.catering,mw=meta.tankwagen,mb=meta.foerderband;
  /** places for one aircraft type; the cab or front of every vehicle is on its -z side. Turning by +Y points the front to the left (vehicle on the right side of the aircraft). */
- function setFor(type,remote){const id=type+remote;if(SETS[id])return SETS[id];const P=SPEC[type]||SPEC.A320,h=P.L/2,R=P.Hf/2,Hc=P.c0+R,rx=P.W/2,wide=R>2.3,S=[],q=(k,m)=>S.push([k,m]),sillC=Hc-R*.62,sill=Hc-.42,cg=P.cg||[P.L*.25,P.L*.65],nz=-h+P.gear.nz,man=(k,x,z,r=0)=>q('person.'+k,T(x,0,z,r)),o={S,belts:[],loaders:[],cat:null,fuel:null};
+ function setFor(type,remote){const id=type+remote;if(SETS[id])return SETS[id];const P=SPEC[type]||SPEC.A320,h=P.L/2,R=P.Hf/2,Hc=P.c0+R,rx=P.W/2,wide=R>2.3,S=[],q=(k,m)=>S.push([k,m]),sillC=P.cs?P.cs[0]+.04:Hc-R*.62,cx=P.cs?P.cs[1]:rx,sill=Hc-.42,cg=P.cg||[P.L*.25,P.L*.65],nz=-h+P.gear.nz,man=(k,x,z,r=0)=>q('person.'+k,T(x,0,z,r)),o={S,belts:[],loaders:[],cat:null,fuel:null};
   for(const c of cg){const z=-h+c;
-   if(!wide){const a=Math.asin(clamp((sillC-mb.pivot[1])/mb.boom,-.03,.5)),x=rx+.14+mb.pivot[0]+mb.boom*Math.cos(a),m=T(x,0,z+mb.x,Y),b=mul(m,T(mb.x,mb.pivot[1],-mb.pivot[0],0,a));q('foerderband.basis',m);q('foerderband.ausleger',b);o.belts.push(b);man('lader',x+3.9,z+.3,Y);man('techniker',x-1.2,z-1.7,2.6)}
-   else{const m=T(rx+.16+ml.bridge+1.40,0,z,Y);q('lader.basis',m);q('lader.bruecke',R1(m,0,sillC,-ml.bridge));o.loaders.push(m)}}
+   if(!wide){const a=Math.asin(clamp((sillC-mb.pivot[1])/mb.boom,-.03,.5)),x=cx-.12+mb.pivot[0]+mb.boom*Math.cos(a),m=T(x,0,z+mb.x,Y),b=mul(m,T(mb.x,mb.pivot[1],-mb.pivot[0],0,a));q('foerderband.basis',m);q('foerderband.ausleger',b);o.belts.push(b);man('lader',x+3.9,z+.3,Y);man('techniker',x-1.2,z-1.7,2.6)}
+   else{const m=T(cx+.10+ml.bridge+1.40,0,z,Y);q('lader.basis',m);q('lader.bruecke',R1(m,0,sillC,-ml.bridge));o.loaders.push(m)}}
   if(sill>2.75)o.cat={m:T(rx+.14+mc.body+5.99,0,-h+P.doors[P.doors.length-1]-.15,Y),sill};
   const en=P.eng,ex=en.rear?rx+4.2:Math.max(...en.x)+(en.d||2)*.5+2.6,zf=-h+P.wing.le+P.wing.cr*.55,wy=Hc+P.wing.y*R+Math.max(0,ex-rx)*.09,mF=T(ex,0,zf,0);q('tankwagen.basis',mF);if(wy>3.45)o.fuel={m:mF,y:clamp(wy-2.42,1.1,3.6)};else man('techniker',ex+1.6,zf+.7,-Y);
   q('strom.basis',T(4.73,0,nz-.6,1.1));q('person.keil',T(0,0,nz));

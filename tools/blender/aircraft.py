@@ -61,6 +61,7 @@ MATS = {  # base colour (linear-ish sRGB), metallic, roughness, clearcoat
  'wing':((.50,.53,.56),.0,.42,0),'slat':((.62,.64,.66),.85,.36,0),'lip':((.82,.83,.85),1,.16,0),'metal':((.42,.41,.40),1,.38,0),'hot':((.20,.185,.17),1,.45,0),
  'glass':((.012,.016,.021),0,.05,0),'cabin':((.02,.025,.032),0,.08,0),'seal':((.10,.105,.11),0,.5,0),'frame':((.55,.57,.59),.3,.4,0),'mask':((.012,.013,.015),0,.55,.0),'dark':((.018,.019,.021),0,.8,0),
  'blind':((.70,.71,.70),0,.7,0),'in_wall':((.66,.66,.64),0,.8,0),'in_bin':((.74,.74,.72),0,.7,0),'in_floor':((.055,.065,.085),0,.95,0),'in_seat':((.10,.16,.30),0,.9,0),'in_head':((.62,.63,.65),0,.9,0),
+ 'in_hold':((.40,.41,.40),0,.7,0),'in_rim':((.30,.31,.32),.3,.5,0),'in_door':((.60,.60,.58),0,.7,0),'in_box':((.72,.74,.77),.2,.5,0),'in_bag1':((.022,.024,.03),0,.7,0),'in_bag2':((.26,.03,.035),0,.6,0),'in_bag3':((.04,.10,.27),0,.6,0),
  'in_deck':((.25,.27,.28),0,.8,0),'in_panel':((.13,.14,.15),0,.75,0),'in_dark':((.02,.021,.023),0,.85,0),'in_screen':((.03,.16,.26),0,.3,0),'in_light':((.75,.76,.74),0,.6,0),'in_fur':((.30,.27,.23),0,.95,0),'in_shirt':((.80,.82,.85),0,.85,0),'in_skin':((.58,.36,.25),0,.7,0),'in_hair':((.045,.03,.02),0,.8,0),
  'liner':((.30,.31,.33),.2,.55,0),'fan':((.085,.09,.10),.9,.30,0),'white':((.85,.85,.85),0,.35,0),'tyre':((.022,.022,.024),0,.82,0),'hub':((.60,.61,.62),.7,.38,0),
  'strut':((.60,.62,.63),.2,.42,0),'chrome':((.88,.88,.9),1,.08,0),'hyd':((.05,.05,.055),0,.5,0),'red':((.7,.01,.01),0,.2,0),'green':((.0,.45,.1),0,.2,0),'lamp':((.95,.95,.92),0,.08,0)}
@@ -139,7 +140,7 @@ def lathe(o, prof, c, mat, n=48, axis='s', shape=None, close=False):
 # ---------------------------------------------------------------- airframe
 class Craft:
     def __init__(c, name, far=False):
-        c.far = far; c.holes = []; c.P = P = SPEC[name]; c.name = name; c.objs = []; c.R = P['tail'][0][1]; c.k = c.R/2.05; c.nl = P['nose'][-1][0]
+        c.far = far; c.holes = []; c.door_h = []; c.cargo_h = []; c.leaf = {}; c.P = P = SPEC[name]; c.name = name; c.objs = []; c.R = P['tail'][0][1]; c.k = c.R/2.05; c.nl = P['nose'][-1][0]
         pts = np.array(P['nose']+P['tail']); s = np.concatenate([[0], pts[:, 0]]); u = np.sqrt(s)
         nn = len(P['nose']); mid = s[nn]  # constant section between nose and tail
         def prof(k, tip):
@@ -176,14 +177,25 @@ class Craft:
         o.add(V, f, mat, uv, outward=lambda p: np.array([p[0], (p[1]-6)*.6 if p[1] < 5 else 0, p[2]-c.P['Hc']]))
     def band(c, o, a, b, mapf, mat, off):
         n = len(a); o.add(np.vstack([mapf(np.asarray(a), off), mapf(np.asarray(b), off)]), [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)], mat, outward=lambda p: np.array([p[0], (p[1]-6)*.6 if p[1] < 5 else 0, p[2]-c.P['Hc']]))
+    def openings(c):
+        """doors that open in the game: first and last on the left, last on the right (catering), all cargo doors"""
+        P = c.P; D = [i for i, d in enumerate(P['doors']) if d[3] < 1]; n = len(D)-1; stairs = c.name[:3] == 'CRJ'
+        for sg, i, nm in [(-1, D[0], 'tuerL1')]+[(-1, D[n], 'tuerL2'), (1, D[n], 'tuerR2')]*(n > 0):
+            s, w, h, z = P['doors'][i]; q = innen.dense(innen.rrect(s, z, w, h, .13)); H = np.stack([q[:, 0], sg*c.th_at(q[:, 0], q[:, 1])], 1); c.door_h.append(H)
+            p = c.fus(s, sg*float(c.th_at(s, z-h/2 if stairs else z))); o = c.o(nm, tuple(p)); o.extra = ('treppe' if stairs else 'schieben', sg, w, math.degrees(math.asin(min(1, (p[2]-.12)/h)))+90 if stairs else 0); c.leaf[(sg, i)] = (o, H)
+        for j, d in enumerate(P['cargo']):
+            s, w, h, z = d; q = innen.dense(innen.rrect(s, z, w, h, .10)); H = np.stack([q[:, 0], c.th_at(q[:, 0], q[:, 1])], 1); c.cargo_h.append(H); p = c.fus(s, float(c.th_at(s, z+h/2)))
+            o = c.o('tor%d' % (j+1), tuple(p)); innen.door(c, o, H, [], .10, 'in_hold'); o.extra = ('klappe', 1, w, -78. if c.name[:3] == 'B73' else 118.)
     def interior(c, o):
         P = c.P; K = P['cockpit']; nc = len(c.holes)-2*c.np_; cab, pan = c.holes[:nc], c.holes[nc:]; i = c.o('innen'); s_end = max(h[:, 0].max() for h in pan)
         sb, zf = innen.deck(c, i, box, tube, c.wsc, s_end, P['cockpit'].get('yoke', c.name[0] == 'B' and c.name[:3] != 'BCS' or c.name[0] in 'EC')); end = innen.cabin(c, i, box, sb+.05)
         lo = min(r['z'] for r in (P['win'].get('rows') or [P['win']]))-1.0; s0 = min(h[:, 0].min() for h in pan)-.05
-        for a, b, H, z, mat, d, k in ((s0, sb, pan, zf-.02, 'in_deck', .055, 9), (sb+.05, end, cab, lo, 'in_wall', .085, 26)):
-            m = (a+b)/2; tm = float(c.th_at(m, z)); V, f, uv, N = innen.skin(c, np.linspace(a, b, k), np.linspace(-tm, tm, 29), H, -d, True); g = c.o('wand'+mat[3:]); g.add(V, f, mat); g.nrm = N
+        for a, b, H, z, mat, d, k in ((s0, sb, pan, zf-.02, 'in_deck', .055, 9), (sb+.05, end, cab+c.door_h, lo, 'in_wall', .085, 26)):
+            m = (a+b)/2; tm = float(c.th_at(m, z-(.18 if mat == 'in_wall' else 0))); V, f, uv, N = innen.skin(c, np.linspace(a, b, k), np.linspace(-tm, tm, 29), H, -d, True); g = c.o('wand'+mat[3:]); g.add(V, f, mat); g.nrm = N
             for h in H: innen.tunnel(c, i, h, d, 'in_dark' if H is pan else 'in_bin')
         innen.wall(c, i, end, 'in_wall', .11, lo)
+        for (sg, k), (_, H) in c.leaf.items(): innen.sill(c, i, H, P['doors'][k], sg, box)
+        for j, d in enumerate(P['cargo']): innen.hold(c, i, d, box, P['cargo'][0][1] > 2.2, 7+j)
     def ring(c, o, inner, outer, mapf, mat, off):
         n = len(inner); V = np.vstack([mapf(np.asarray(inner), off*.4), mapf(np.asarray(outer), 0.001), mapf((np.asarray(inner)+outer)/2, off)])
         f = [(i, (i+1) % n, 2*n+(i+1) % n, 2*n+i) for i in range(n)]+[(2*n+i, 2*n+(i+1) % n, n+(i+1) % n, n+i) for i in range(n)]
@@ -195,7 +207,7 @@ class Craft:
         n = 80; th = np.linspace(-math.pi, math.pi, n+1); th_ = th
         # APU exhaust
         e = c.fus(np.full(33, Lf), np.linspace(0, 2*math.pi, 33))[:-1]; m = e.mean(0); loft(o, [e, m+(e-m)*.86+[0, .05, 0], m+(e-m)*.8+[0, -.5, 0]], 'metal', False, True)
-        c.windows(o); V, f, uv, N = innen.skin(c, S, th_, c.holes); k = c.o('haut'); k.add(V, f, 'body', uv); k.nrm = N
+        c.S_, c.A_ = S, th_; far_ = c.far or c.openings(); c.windows(o); V, f, uv, N = innen.skin(c, S, th_, c.holes+c.door_h+c.cargo_h); k = c.o('haut'); k.add(V, f, 'body', uv); k.nrm = N
         if not c.far: c.interior(o)
         # aerials, probes, beacons, drains
         def blade(s, top, h=.34, l=.34):
@@ -223,13 +235,21 @@ class Craft:
         for sg in (-1, 1):
             m = lambda q, off, sg=sg: c.fus(q[:, 0], sg*(c.th_at(q[:, 0], q[:, 1])), off)
             rnd_ = np.random.default_rng(11 if sg > 0 else 5)
+            o_ = o
             for i, (s, z, w, h) in enumerate(allw):
+                lf = None if c.far else c.leaf.get((sg, i-len(ss))) if i >= len(ss) else None; o = lf[0] if lf else o_
                 k = 0 if i >= len(ss) else rnd_.choice(6, p=[.40, .20, .13, .11, .06, .10])  # open, open with seat, blinds pulled by different amounts
-                a = se(w, h)+[s, z]; b = se(w+.018, h+.018)+[s, z]; c.patch(o, a, m, 'cabin', .003 if c.far else -.012, 1)
+                a = se(w, h)+[s, z]; b = se(w+.018, h+.018)+[s, z]; h_ = np.stack([a[:, 0], sg*c.th_at(a[:, 0], a[:, 1])], 1)
+                if lf:
+                    innen.door(c, o, lf[1], [h_], .11, 'in_door'); d_ = P['doors'][i-len(ss)]; g_ = lambda e, u: tuple(c.fus(d_[0]+e, sg*float(c.th_at(d_[0]+e, d_[3]+u)), -.17))
+                    if c.name[:3] == 'CRJ': [box(o, g_(0, u), (.16, d_[1]*.72, .03), 'in_rim') for u in np.arange(-d_[2]/2+.22, d_[2]/2-.1, .24)]
+                    else: box(o, g_(0, -d_[2]/2+.22), (.12, d_[1]*.80, .30), 'in_bin'); box(o, g_(.12, .02), (.06, .26, .05), 'in_rim')
+                c.patch(o, a, m, 'cabin', .003 if c.far else -.012, 1)
                 if not c.far:
-                    h_ = np.stack([a[:, 0], sg*c.th_at(a[:, 0], a[:, 1])], 1); c.holes.append(h_)
+                    if not lf: c.holes.append(h_)
                     if k > 1: zt = z+h/2; fr_ = (0, 0, .30, .55, .80, 1.)[k]; c.patch(o, np.stack([a[:, 0], np.maximum(a[:, 1], zt-fr_*h)], 1), m, 'blind', -.035, 1)
                 c.ring(o, a, b, m, 'seal', .005); c.ring(o, b, se(w+.062, h+.062)+[s, z], m, 'frame', .008)
+            o = o_
         # flight deck glazing: front panes are drawn in the front view, side panes in the side view
         K = P['cockpit']
         def rnd(poly, rs, k=5, sub=5):
@@ -546,8 +566,9 @@ def build_one(name, out, far=False):
         V = conv(np.vstack(o.v))-(piv := conv(o.pivot) if np.any(o.pivot) else np.zeros(3)); me = bpy.data.meshes.new(o.name); me.from_pydata(V.tolist(), [], [q[::-1] for q in o.f]); names = sorted(set(o.m))
         for m in names: me.materials.append(mats[m])
         me.polygons.foreach_set('material_index', [names.index(m) for m in o.m]); me.polygons.foreach_set('use_smooth', [not f for f in o.flat]); uv = np.vstack(o.uv); l = me.uv_layers.new(name='UV'); idx = np.zeros(len(me.loops), int); me.loops.foreach_get('vertex_index', idx); l.data.foreach_set('uv', uv[idx].ravel()); me.update(); me.validate()
-        if hasattr(o, 'nrm'): me.normals_split_custom_set_from_vertices((o.nrm*[1, -1, 1]).tolist())
+        if hasattr(o, 'nrm'): me.normals_split_custom_set_from_vertices(np.vstack([o.nrm*[1, -1, 1], np.zeros((len(V)-len(o.nrm), 3))]).tolist())
         ob = bpy.data.objects.new(o.name, me); bpy.context.scene.collection.objects.link(ob); ob.parent = root; ob.location = piv.tolist(); tris += sum(len(q)-2 for q in o.f)
+        if hasattr(o, 'extra'): ob['tuer'] = ','.join([o.extra[0]]+['%.3f' % x for x in o.extra[1:]])
         if hasattr(o, 'axis'): a = np.array([o.axis[0], -o.axis[1], o.axis[2]]); a /= np.linalg.norm(a); ob['axis'] = [float(a[0]), float(a[2]), float(-a[1])]  # in glTF coordinates
     P = c.P; root['L'] = L; root['Hc'] = P['Hc']; print(name, 'triangles', tris, 'objects', len(c.objs))
     far or bpy.ops.file.pack_all(); far or bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(os.path.join(out, name+('_far' if far else '')+'.blend')))

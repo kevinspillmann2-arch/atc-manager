@@ -5,18 +5,22 @@ import numpy as np, mapbox_earcut as ec, shapely
 from shapely.geometry import Polygon, box as rect
 pi = math.pi
 
-def skin(c, S, A, holes, off=0., flip=False):
+def skin(c, S, A, holes, off=0., flip=False, keep=None):
     """fuselage surface over the grid S x A (angles) without the holes [(n,2) arrays of s, angle]; -> vertices, faces, uv, normals"""
-    H = [Polygon(h).buffer(0) for h in holes]; tree = shapely.STRtree(H) if H else None; key = {}; P = []; F = []
+    H = [Polygon(h).buffer(0) for h in holes]; K = None if keep is None else Polygon(keep).buffer(0); tree = shapely.STRtree(H) if H else None; key = {}; P = []; F = []
     def vid(s, a):
         k = (round(float(s), 5), round(float(a), 6))
         if k not in key: key[k] = len(P); P.append(k)
         return key[k]
     for s0, s1 in zip(S, S[1:]):
         for a0, a1 in zip(A, A[1:]):
-            cell = rect(s0, a0, s1, a1); hit = [H[i] for i in tree.query(cell, predicate='intersects')] if H else []; hit = [h for h in hit if h.intersection(cell).area > 1e-7]
-            if not hit: F.append([vid(s0, a0), vid(s0, a1), vid(s1, a1), vid(s1, a0)]); continue
-            g = cell.difference(shapely.union_all(hit))
+            cell = rect(s0, a0, s1, a1)
+            if K is not None:
+                cell = cell.intersection(K)
+                if cell.area < 1e-8: continue
+            hit = [H[i] for i in tree.query(cell, predicate='intersects')] if H else []; hit = [h for h in hit if h.intersection(cell).area > 1e-7]
+            if not hit and (K is None or cell.area > (s1-s0)*(a1-a0)*(1-1e-9)): F.append([vid(s0, a0), vid(s0, a1), vid(s1, a1), vid(s1, a0)]); continue
+            g = cell.difference(shapely.union_all(hit)) if hit else cell
             for q in getattr(g, 'geoms', [g]):
                 if q.geom_type != 'Polygon' or q.area < 1e-8: continue
                 rings = [np.array(r.coords)[:-1] for r in (q.exterior, *q.interiors)]; V = np.vstack(rings); T = ec.triangulate_float64(V, np.cumsum([len(r) for r in rings]).astype(np.uint32)).reshape(-1, 3)
@@ -36,6 +40,48 @@ def tunnel(c, o, h, d, mat):
     """reveal of a window from the skin to the lining"""
     n = len(h); a, b = c.fus(h[:, 0], h[:, 1], .001), c.fus(h[:, 0], h[:, 1], -d); m = a.mean(0); o.add(np.vstack([a, b]), [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)], mat, outward=lambda p: m-p)
 
+def rrect(s, z, w, h, r, n=5):
+    """rounded rectangle as (s, z) outline"""
+    return np.array([(s+sx*(w/2-r)+r*math.cos(t), z+sz*(h/2-r)+r*math.sin(t)) for sx, sz, t0 in ((1, 1, 0), (-1, 1, pi/2), (-1, -1, pi), (1, -1, 1.5*pi)) for t in np.linspace(t0, t0+pi/2, n)])
+
+def dense(q, step=.12):
+    """extra points on the long edges, so that they follow the hull"""
+    o = []
+    for a, b in zip(q, np.roll(q, -1, 0)): n = max(1, int(np.linalg.norm(b-a)/step)); o += [a+(b-a)*k/n for k in range(n)]
+    return np.array(o)
+
+def door(c, o, h, win, d, back):
+    """door leaf: outer skin with the paint of the fuselage, inner face and rim; h, win = outlines in (s, angle)"""
+    V, F, uv, N = skin(c, c.S_, c.A_, win, 0., False, h); o.add(V, F, 'body', uv); o.nrm = N; s0, s1, a0, a1 = h[:, 0].min(), h[:, 0].max(), h[:, 1].min(), h[:, 1].max()
+    V, F, uv, _ = skin(c, np.linspace(s0, s1, 3), np.linspace(a0, a1, 9), win, -d, True, h); o.add(V, F, back)
+    n = len(h); a, b = c.fus(h[:, 0], h[:, 1]), c.fus(h[:, 0], h[:, 1], -d); m = a.mean(0); o.add(np.vstack([a, b]), [(i, (i+1) % n, n+(i+1) % n, n+i) for i in range(n)], 'in_rim', outward=lambda p: (p-m)*[.2, 1, 1])
+    for w in win: tunnel(c, o, w, d, 'in_bin')
+
+def hold(c, o, d, box, wide, seed):
+    """part of the cargo hold behind a door, with luggage or containers"""
+    P = c.P; Hc = P['Hc']; s, w, h, z = d; a, b = s-w/2-.95, s+w/2+.95; z0 = z-h/2-.015; z1 = min(z+h/2+.10, min(r['z'] for r in (P['win'].get('rows') or [P['win']]))-1.05); D = .12
+    out = dense(rrect(s, z, w, h, .10)); H = np.stack([out[:, 0], c.th_at(out[:, 0], out[:, 1])], 1); t1, t0 = float(c.th_at(s, z1)), float(c.th_at(s, z0))
+    V, F, uv, N = skin(c, np.linspace(a, b, 6), np.linspace(t1, min(pi, t0+.14), 7), [H], -D, True); o.add(V, F, 'in_hold'); tunnel(c, o, H, D, 'in_rim')
+    S = np.linspace(a, b, 5); T = np.linspace(-min(pi, t0+.14), -t1, 7); R = [c.fus(np.full(7, q), T, -D) for q in S]; o.add(np.vstack(R), [(i*7+j, i*7+j+1, i*7+8+j, i*7+7+j) for i in range(4) for j in range(6)], 'in_hold', outward=(1, 0, 0))
+    X = lambda q, zz: float(c.fus(q, c.th_at(q, zz), -D)[0])
+    for zz, up, m in ((z0, 1, 'in_rim'), (z1, -1, 'in_hold')): o.add([(g*float(c.fus(q, c.th_at(q, zz), -.025)[0]), q, Hc+zz) for q in S for g in (-1, 1)], [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(4)], m, outward=(0, 0, up), flat=True)
+    for q, dr in ((a, 1), (b, -1)):
+        L = [tuple(p) for p in c.fus(np.full(7, q), T, -D)]+[tuple(p) for p in c.fus(np.full(7, q), np.linspace(t1, t0, 7), -D)]; m = np.mean(L, 0); o.add(np.vstack([L, m]), [(i, (i+1) % 14, 14) for i in range(14)], 'in_hold', outward=(0, dr, 0), flat=True)
+    rng = np.random.default_rng(seed); xl = -X(s, z0+.25)+.05; ok = lambda q: float(c.bot(q)) < z0-.06
+    if wide:
+        for i, q in enumerate((s-.80, s+.80)): hh = min(1.55, z1-z0-.12); x1 = min(xl+2.3, -.1); box(o, ((xl+.35+x1)/2, q, Hc+z0+.04+hh/2), (x1-xl-.35, 1.50, hh), 'in_box'); [box(o, (x1+.012, q+k, Hc+z0+.04+hh/2), (.02, .05, hh*.98), 'in_rim') for k in (-.72, 0, .72)]; box(o, (x1+.012, q, Hc+z0+.04+hh*.5), (.02, 1.5, .05), 'in_rim')
+    else:
+        q = a+.18
+        while q < b-.3:
+            l = rng.uniform(.30, .52); y = 0.
+            if not (ok(q) and ok(q+l)): q += l; continue
+            for k in range(3):
+                hh = rng.uniform(.24, .34)
+                if y+hh > z1-z0-.12: break
+                for x in np.arange(-min(X(q, z0+y+.03), X(q+l, z0+y+.03), X(q, z0+y+hh), X(q+l, z0+y+hh))+.40, min(.45-.25*k, X(q+l, z0+y+.03)-.45), .74): box(o, (x+rng.uniform(-.05, .05), q+l/2, Hc+z0+y+hh/2+.01), (.66, l*.93, hh), ('in_bag1', 'in_bag2', 'in_bag3', 'in_bag1', 'in_box')[rng.integers(5)])
+                y += hh+.01
+            q += l+.02
+
 def wall(c, o, s, mat, d, z0, front=True):
     """cross wall inside the hull above z0 (relative to the centre line)"""
     a = np.linspace(-pi, pi, 41)[:-1]; V = c.fus(np.full(40, s), a, -d); V[:, 2] = np.maximum(V[:, 2], c.P['Hc']+z0); m = V.mean(0); o.add(np.vstack([V, m]), [(i, (i+1) % 40, 40) for i in range(40)], mat, outward=(0, -1 if front else 1, 0), flat=True)
@@ -44,12 +90,16 @@ def blob(o, p, r, mat, n=10, m=7):
     t = np.linspace(0, 2*pi, n, endpoint=False); R = [[(p[0]+r[0]*math.sin(u)*math.cos(q), p[1]+r[1]*math.sin(u)*math.sin(q), p[2]-r[2]*math.cos(u)) for q in t] for u in np.linspace(.06, pi-.06, m)]
     V = np.array(R).reshape(-1, 3); o.add(V, [(i*n+j, i*n+(j+1) % n, (i+1)*n+(j+1) % n, (i+1)*n+j) for i in range(m-1) for j in range(n)], mat, outward=lambda q: q-np.array(p))
 
+def sill(c, o, H, d, sg, box):
+    """threshold between the cabin floor and the door frame"""
+    s, w, h, z = d; zb = z-h/2; x = float(c.fus(s, c.th_at(s, zb), -.02)[0]); box(o, (sg*(x-.21), s, c.P['Hc']+zb-.005), (.40, w+.06, .03), 'in_rim')
+
 def cabin(c, o, box, s_a):
     P = c.P; W = P['win']; Hc = P['Hc']; rows = W.get('rows') or [W]; w = c.hw(rows[0]['a']+1); name = c.name; sw, ai = .455, .50
     LAY = {'BCS': (2, 3), 'E19': (2, 2), 'E29': (2, 2), 'CRJ': (2, 2), 'B76': (2, 3, 2), 'A33': (2, 4, 2), 'A34': (2, 4, 2), 'A35': (3, 3, 3), 'B78': (3, 3, 3), 'B77': (3, 4, 3), 'A38': (3, 4, 3)}.get(name[:3], (3, 3))
-    end = max(r['b'] for r in rows)+.9
+    end = max(max(r['b'] for r in rows)+.9, max((d[0]+d[1]/2+.45 for d in P['doors'] if d[3] < 1), default=0)); end = min(end, P['Lf']-2.2)
     for ri, r in enumerate(rows):
-        zf = r['z']-.97; lay = LAY if ri == 0 else (2, 4, 2); a, b = (s_a if ri == 0 else r['a']-1.4), min(end, r['b']+.9)
+        zf = r['z']-.97; lay = LAY if ri == 0 else (2, 4, 2); a, b = (s_a if ri == 0 else r['a']-1.4), end if ri == 0 else min(end, r['b']+.9)
         # floor follows the hull
         S = np.linspace(a, b, 14); X = np.array([float(c.fus(s, c.th_at(s, zf), -.08)[0]) for s in S]); V = [(m*x, s, Hc+zf) for s, x in zip(S, X) for m in (-1, 1)]; o.add(V, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(13)], 'in_floor', outward=(0, 0, 1), flat=True)
         x_ = -(sum(lay)*sw+(len(lay)-1)*ai)/2; blocks = []
@@ -63,6 +113,11 @@ def cabin(c, o, box, s_a):
                     if abs(x)+sw*k/2 > lim: continue
                     box(o, (x, s, Hc+zf+.43), (sw*k*.94, .44, .13), 'in_seat'); box(o, (x, s+.29, Hc+zf+.80), (sw*k*.90, .09, .70), 'in_seat', ((1, 0, 0), -.16)); box(o, (x, s+.335, Hc+zf+1.09), (sw*k*.66, .115, .17), 'in_head', ((1, 0, 0), -.16))
             s += .79; i += 1
+        if ri == 0:  # class divider behind the first door and a galley at the last one
+            for q, dp in [(P['doors'][0][0]+P['doors'][0][1]/2+.55, .06)]+[(P['doors'][-1][0]+P['doors'][-1][1]/2+.28, .30)]*(len(P['doors']) > 1 and P['doors'][-1][3] < 1):
+                if q > end-.1: continue
+                zt = min(zf+2.0, float(c.top(q))-.30); xo = float(c.fus(q, c.th_at(q, zt), -.13)[0])
+                for m in (-1, 1): box(o, (m*(xo+.30)/2, q, Hc+(zf+zt)/2), (xo-.30, dp, zt-zf), 'in_bin')
         # overhead bins
         zb = zf+1.78
         for m in (-1, 1):

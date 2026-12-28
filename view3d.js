@@ -284,7 +284,7 @@ window.View3D={create(api,host){
   for(const o of AC3.values()){if(!o.glb||!o.isFar)continue;o.root.updateMatrixWorld(true);for(const m of o.far.children){const k=m.userData.pk||(m.userData.pk=m.geometry.uuid+look(m.material));if(!PG[k]){PG[k]=m.geometry;PMt[k]=m.material}pool.add(k,m.matrixWorld)}const h=o.sh,k=h.geometry.uuid;if(!SG[k]){SG[k]=h.geometry;SMt[k]=h.material}poolS.add(k,h.matrixWorld)}
   pool.end();poolS.end()}
  function build3glb(a,liv,glb){const I=AC3D.build(a.type,liv,true).info;const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);body.add(glb.mesh,glb.far,glb.shadow);glb.far.visible=false;
-  const o={a,root,pitch,body,mesh:glb.mesh,far:glb.far,sh:glb.shadow,isFar:false,glb:true,detailed:false,I,H:a.h,steer:0,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
+  const o={a,root,pitch,body,mesh:glb.mesh,far:glb.far,sh:glb.shadow,doors:glb.doors,isFar:false,glb:true,detailed:false,I,H:a.h,steer:0,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
   if(a.act){o.detailed=true;o.gears=glb.gears;o.flaps=glb.flaps;o.spoils=glb.spoils;o.bay=glb.bay;o.wheels=glb.wheels;o.steerG=glb.steer;if(o.bay)body.add(o.bay);for(const q of[...o.gears,...o.flaps,...o.spoils])body.add(q.G);addLights(o)}
   scene.add(root);AC3.set(a,o);return o}
  function addDetail(o,p,col){o.detailed=true;
@@ -294,7 +294,7 @@ window.View3D={create(api,host){
  function addLights(o){const I=o.I;const Lp=I.lights;o.L={navL:makeSprite(0xff2020,3),navR:makeSprite(0x20ff50,3),bcnT:makeSprite(0xff2020,4),bcnB:makeSprite(0xff2020,4),strL:makeSprite(0xffffff,7),strR:makeSprite(0xffffff,7),strT:makeSprite(0xffffff,5),landL:makeSprite(0xfff6e0,2.2),landR:makeSprite(0xfff6e0,2.2)};
   const put=(s,p)=>{s.position.set(p[0],p[1],p[2]);o.body.add(s)};put(o.L.navL,Lp.navL);put(o.L.navR,Lp.navR);put(o.L.bcnT,Lp.bcnT);put(o.L.bcnB,Lp.bcnB);put(o.L.strL,Lp.navL);put(o.L.strR,Lp.navR);put(o.L.strT,Lp.tail);put(o.L.landL,[-Lp.land[0],Lp.land[1],Lp.land[2]]);put(o.L.landR,Lp.land)}
  function upgrade(o){// parked -> active: rebuild with movable parts
-  scene.remove(o.root);AC3.delete(o.a);return build3(o.a)}
+  scene.remove(o.root);AC3.delete(o.a);const n=build3(o.a);n.dk=o.dk;return n}
  // tug + ground vehicles
  const tugMat=new THREE.MeshLambertMaterial({color:0xf2c20f}),tugDark=new THREE.MeshLambertMaterial({color:0x2a3138});
  function makeTug(){const g=new THREE.Group();const b=new THREE.Mesh(new THREE.BoxGeometry(2.6,1.3,5.6),tugMat);b.position.y=0.9;const c=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.9,1.4),tugDark);c.position.set(0.5,1.9,1.4);const bar=new THREE.Mesh(new THREE.BoxGeometry(0.15,0.15,4),tugDark);bar.position.set(0,0.6,-4.6);for(const m of[b,c,bar]){m.castShadow=true;g.add(m)}scene.add(g);return g}
@@ -370,6 +370,8 @@ window.View3D={create(api,host){
    const alt=a.alt*0.3048;o.root.position.set(a.x,alt,a.y);o.root.rotation.set(0,-hd*D2R,0);
    const pz=o.I.gearMainZ;o.pitch.position.set(0,0,pz);o.body.position.set(0,0,-pz);o.pitch.rotation.set((S.pitch-nod*-1)*D2R,0,S.bank*D2R,'YXZ');
    if(o.glb){const D=camera.position.distanceTo(o.root.position)/(50/camera.fov),f=D>(o.isFar?165:180)+T.L*2.6;o.mesh.visible=!f;o.isFar=f;o.sh.visible=!f}
+   // doors: open while the ground vehicles or the bridge are at the aircraft, shut before it is pushed back
+   if(o.doors&&o.doors.length){const want=(a.gseO||0)>.5&&(!a.act||st==='atStand')?1:0,first=o.dk==null;if(first)o.dk=want;else if(o.dk!==want)o.dk=clamp(o.dk+Math.sign(want-o.dk)*dS/9,0,1);if(first||o.dkS!==o.dk){o.dkS=o.dk;const P=AC3D.SPEC[a.type]||AC3D.SPEC.A320,sill=P.c0+P.Hf/2-.42,far=!(a.brs&&a.brs.length)&&!(a.stand&&a.stand.kind==='GATE');o.doors.forEach((d,i)=>{const use=d.n==='tuerL2'?far&&sill>2.55:d.n==='tuerR2'?sill>2.75:true;/* the rear doors need stairs or the catering truck */ACGLB.openDoor(d,use?clamp(o.dk*1.5-(i%3)*.25,0,1):0)})}}
    if(o.detailed){const far=o.glb?o.isFar:camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}if(o.bay)o.bay.visible=g>0.02;
     for(const f of o.flaps)f.G.quaternion.setFromAxisAngle(f.axis,S.flap*D2R);for(const f of o.spoils)f.G.quaternion.setFromAxisAngle(f.axis,-S.spoil*45*D2R);
     const on=a.act&&st!=='parked'&&st!=='atStand';const L=o.L,tt=t+a.id*0.37;
