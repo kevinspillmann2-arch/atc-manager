@@ -19,3 +19,5 @@ Die Dächer zeigen kein Luftbild. `scene.py` wählt pro Dach nur das passende Ma
 Ablauf (Arbeitsprotokoll, in einem leeren Ordner ausführen): Kachelliste nach `assets.json`, `dl.py`, `dl2.py`, `dl3.py`, Mosaike mit `mos.py`, Lage mit `reg.py` (Ergebnis `aff.npy`), Masken mit `karte_rendern.js` und `bmask.py`, dann `ground.py`, `far.py`, `scene.py`, `fassaden.py`. Das Einlesen der CityGML-Gebäude erzeugt die Dateien `g41.pkl` bis `g44.pkl`.
 
 `ground.py` entfernt geparkte Flugzeuge: Die drei Jahrgänge werden angeglichen, der Median gebildet und Reste auf den Standplätzen durch Beton ersetzt.
+
+`karte_linien.py` hat `map.svg` bereinigt: Falsche Verbindungsstriche an den Standplätzen (Zickzack) sind anhand der Luftbilder 2019, 2022 und 2025 entfernt, rote Sperrflächen sind wie auf den Bildern schräg schraffiert. Danach `linien.py` laufen lassen.

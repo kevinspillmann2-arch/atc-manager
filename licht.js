@@ -22,7 +22,7 @@ float dn3(vec3 p){vec3 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(mix(dh(i)
 const KIND={
  // aircraft: grime on the belly, thin streaks drawn aft by the air, soot and oil around the wheels
  flug:`float un=smoothstep(.45,-.75,vDn.y),st=dn3(vDp*vec3(3.1,3.1,.20)),fi=dn3(vDp*vec3(11.,11.,1.1)),bl=dn3(vDp*vec3(.7,.7,.35)+7.);
-  dirt=un*(.18+.75*st*st+.35*fi*st)+.42*smoothstep(.44,.80,st*.62+fi*.38)*(.25+.75*bl)+.10*bl*fi;`,
+  dirt=un*(.03+.16*st*st+.06*fi*st)+.03*bl*fi;`,
  // vehicles, bridges, roof equipment: dust from below, run marks, rubbed edges
  fahrzeug:`float lo=smoothstep(2.3,.2,vDp.y),ru=dn3(vDp*vec3(7.,.55,7.)),bl=dn3(vDp*2.1+3.),fi=dn3(vDp*17.);
   dirt=lo*(.22+.60*bl)+.50*smoothstep(.42,.8,ru*.7+bl*.3)*(1.-abs(vDn.y))+.30*max(vDn.y,0.)*bl*fi+.12*fi*bl;`};
