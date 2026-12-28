@@ -1,0 +1,35 @@
+{
+  "name": "atc-manager",
+  "productName": "ATC Manager",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tower-Simulator Flughafen Zürich",
+  "author": "ATC Manager",
+  "main": "main.js",
+  "scripts": {
+    "start": "node prepare.js && electron .",
+    "build": "node prepare.js && node pack.js"
+  },
+  "devDependencies": { "electron": "45.8.2", "electron-builder": "26.18.0" },
+  "build": {
+    "appId": "ch.atcmanager.zrh",
+    "electronLanguages": ["de", "en-US"],
+    "publish": null,
+    "compression": "normal",
+    "toolsets": { "nsis": "1.2.1" },
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": ["main.js", "spiel.js", "preload.js", "app/**"],
+    "win": { "icon": "build/icon.png", "artifactName": "ATC-Manager-Setup.exe" },
+    "nsis": {
+      "oneClick": true,
+      "differentialPackage": false,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "ATC Manager",
+      "deleteAppDataOnUninstall": false,
+      "installerLanguages": ["de_DE"],
+      "language": "1031"
+    }
+  }
+}

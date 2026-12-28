@@ -5,7 +5,7 @@ Die Dateien in `models/flughafen` stammen aus offenen Geodaten des Bundesamts f�
 | Datei | Inhalt | Quelle |
 |---|---|---|
 | `gebaeude.gz`, `daecher.gz` | Wände und Dächer von 5683 Gebäuden | swissBUILDINGS3D 3.0 (2025) |
-| `flughafen.webp`, `flughafen_s.webp`, `nord.webp`, `umgebung.webp` | Boden | SWISSIMAGE 2019, 2022, 2025 |
+| `flaechen.gz`, `g_*.webp`, `b_*.webp` | Boden: Beläge, gezeichnete Linien, Materialien (`linien.py`, `masken.py`, `bodentexturen.py`) | selbst erzeugt, Lage aus Kartendaten und swisstopo |
 | `gelaende.gz` | Relief, auf dem Flugfeld eben | swissALTI3D |
 | `baeume.gz` | Bäume mit Höhe | swissSURFACE3D Raster minus swissALTI3D |
 | `region.gz`, `region.webp` | 32 x 32 km bis zum Horizont | DHM25/200, SWISSIMAGE |

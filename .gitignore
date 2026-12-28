@@ -1,2 +1,6 @@
 node_modules
 __pycache__/
+desktop/node_modules
+desktop/app
+desktop/build
+desktop/dist

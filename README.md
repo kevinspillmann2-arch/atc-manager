@@ -6,9 +6,27 @@ Tower-Simulator für den Flughafen Zürich (LSZH): Pushback, Rollen über die ec
 
 Spracherkennung: Chrome oder Edge. Kartendaten: X-Plane Scenery Gateway (Community-Daten LSZH). 3D-Gebäude, Gelände und Luftbilder: © swisstopo.
 
-## Als App installieren
+## Herunterladen
 
-In Chrome oder Edge auf der Spielseite oben auf **⬇ App installieren** klicken (oder das Installations-Symbol in der Adressleiste). Danach startet das Spiel wie ein eigenes Programm und läuft auch offline. Updates kommen automatisch, sobald du online bist.
+**Windows-Programm:** [ATC-Manager-Setup.exe](https://github.com/kevinspillmann2-arch/atc-manager/releases/latest/download/ATC-Manager-Setup.exe) (Windows 10/11, 64 Bit)
 
-## 3D-Ansicht
-Im Tagmodus oben auf **🧊 3D** tippen: Tower-Sicht aus der Kanzel (mit Fernglas-Zoom per Mausrad), freie Kamera oder Kamera, die einem Flugzeug folgt. Gebäude, Tower, Fluggastbrücken, Pistenbefeuerung, PAPI und Windsäcke sind in 3D. Die Flugzeuge haben animierte Fahrwerke, Landeklappen und Spoiler, ein lenkendes Bugrad und drehende Räder.
+Eigenes Fenster, Symbol auf dem Desktop, läuft auch ohne Internet. Das Programm ist nicht signiert, deshalb warnt Windows beim ersten Start: *Weitere Informationen* → *Trotzdem ausführen*.
+
+**Updates kommen von selbst:** Beim Start und alle 10 Minuten schaut das Programm nach einer neuen Version auf der Webseite, lädt nur die geänderten Dateien, prüft sie und setzt sie beim nächsten Start ein. Startet eine Version zweimal nicht, gilt wieder die letzte gute.
+
+**Mac, Handy, Tablet:** auf der Spielseite oben auf **⬇ Download**, dort steht, wie man das Spiel als Web-App installiert.
+
+## Ansicht
+Das Spiel startet in 3D: Tower-Sicht aus der Kanzel (Fernglas-Zoom mit dem Mausrad), freie Kamera oder eine Kamera, die einem Flugzeug folgt. Mit **🗺 2D** wechselst du zur Karte, das Spiel merkt sich die Wahl. **Dunkel** zeigt die 2D-Radarkarte. Ohne 3D-fähige Grafik läuft das Spiel in 2D.
+
+## Neue Version veröffentlichen
+1. Dateien ändern, bei neuen Dateien im Hauptordner auch die Liste in `sw.js` ergänzen und dort die Nummer in `atc-v…` erhöhen.
+2. `node tools/version.js` aufrufen. Das schreibt `version.json`. **Ohne diesen Schritt bekommt das Windows-Programm kein Update.**
+3. Alles nach `main` übernehmen.
+
+Einen neuen Installer braucht es nur, wenn sich `desktop/main.js`, `desktop/spiel.js`, `desktop/preload.js` oder Electron ändern: `version` in `desktop/package.json` erhöhen, dann `cd desktop && npm install && npm run build`. Das Ergebnis `desktop/dist/ATC-Manager-Setup.exe` kommt in ein neues GitHub-Release. `appId` und `name` nie ändern.
+
+Prüfen: `node desktop/test/updates.js` und `xvfb-run -a node desktop/test/programm.js` (nach `node desktop/prepare.js`).
+
+## Werkzeuge
+`tools/blender` Flugzeuge, `tools/fahrzeuge` Bodenfahrzeuge, `tools/flughafen` Flughafen und Boden.

@@ -19,6 +19,7 @@ button.on{background:var(--ok);border-color:var(--ok);color:#fff}
 input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;min-height:40px;padding:0 10px}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#upd[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -34,7 +35,7 @@ input,select{font:16px Barlow,sans-serif;color:var(--ink);background:var(--bg);b
 <claude-header><div id="top">
 <h1>ATC Manager<span>LSZH Tower</span></h1>
 <div id="kpi"><span id="clk">13:00Z</span><span>Punkte <b id="sc">0</b></span><span>Bewegungen <b id="mv">0</b></span><span>Zwischenfälle <b id="st">0/3</b></span></div>
-<div id="bar"><button id="pz">⏸ Pause</button><button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button><button id="b3d" title="3D-Ansicht (nur im Tagmodus)">🧊 3D</button><button id="thm">🌙 Dunkel</button><button id="hlp">📖 Funksprüche</button><button id="set">⚙ Einstellungen</button><button id="inst" style="background:var(--acc);border-color:var(--acc);color:#fff">⬇ Download</button></div>
+<div id="bar"><button id="pz">⏸ Pause</button><button data-sp="1" class="on">1×</button><button data-sp="2">2×</button><button data-sp="4">4×</button><button id="b3d" title="Zwischen 3D-Ansicht und 2D-Karte wechseln">🧊 3D</button><button id="thm">🌙 Dunkel</button><button id="hlp">📖 Funksprüche</button><button id="set">⚙ Einstellungen</button><button id="inst" style="background:var(--acc);border-color:var(--acc);color:#fff">⬇ Download</button></div>
 </div></claude-header>
 
 <style>
@@ -178,9 +179,15 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 <button class="go" id="go">Schicht beginnen</button>
 </div></div>
 
+<div id="upd" hidden style="position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:80;display:flex;gap:10px;align-items:center;padding:10px 12px 10px 16px;border-radius:12px;background:#12324a;color:#fff;box-shadow:0 8px 30px #0006;max-width:92vw"><span><b>Neue Version bereit.</b> Neu laden beendet die laufende Schicht. Sonst kommt sie beim nächsten Start.</span><button id="updB" style="background:#fff;color:#12324a">Neu laden</button><button id="updX" aria-label="Schliessen" style="background:none;color:#fff;border:0">✕</button></div>
 <div class="dlg" id="dInst" hidden><div class="in">
-<button class="x" data-close>✕</button><h2>Auf den Desktop herunterladen</h2>
-<p>Das Spiel wird als App installiert: eigenes Fenster, Symbol auf dem Desktop und im Startmenü, läuft auch offline. Updates kommen automatisch.</p>
+<button class="x" data-close>✕</button><h2>ATC Manager herunterladen</h2>
+<h3>Windows-Programm</h3>
+<p>Eigenes Fenster, Symbol auf dem Desktop und im Startmenü, läuft auch ohne Internet. Neue Versionen lädt das Programm selbst.</p>
+<p><a id="winDl" href="https://github.com/kevinspillmann2-arch/atc-manager/releases/latest/download/ATC-Manager-Setup.exe" style="display:inline-block;padding:11px 16px;border-radius:8px;background:var(--acc);color:#fff;font-weight:700;text-decoration:none">⬇ Für Windows herunterladen</a></p>
+<p style="color:var(--mute);font-size:13px">Für Windows 10 und 11 (64 Bit). Das Programm ist nicht signiert, deshalb warnt Windows beim ersten Start: <b>Weitere Informationen</b> → <b>Trotzdem ausführen</b>.</p>
+<h2 style="margin-top:18px">Andere Geräte: als Web-App</h2>
+<p><button id="pwaB" hidden>Jetzt installieren</button></p>
 <h3>Chrome</h3><ol><li>Oben rechts auf <b>⋮</b> (drei Punkte) klicken.</li><li><b>Streamen, speichern und teilen</b> → <b>Seite als App installieren …</b> (oder <b>ATC Manager installieren</b>).</li><li><b>Installieren</b> bestätigen.</li></ol>
 <h3>Edge</h3><ol><li>Oben rechts auf <b>…</b> klicken.</li><li><b>Apps</b> → <b>Diese Website als App installieren</b>.</li></ol>
 <h3>Mac Safari</h3><ol><li>Menü <b>Ablage</b> → <b>Zum Dock hinzufügen</b>.</li></ol>
@@ -196,7 +203,8 @@ kbd{font:700 13px var(--mono);border:1px solid var(--line);border-bottom-width:3
 <div class="st" id="engRow" hidden><span><b>Erkennungs-Engine</b><br><small style="color:var(--mute)">Whisper-KI läuft in deinem Browser und kennt alle aktiven Rufzeichen. Einmaliger Download, danach im Cache. <span id="engN"></span></small></span><select id="engS"><option value="base">Whisper KI – genau</option><option value="small">Whisper KI – sehr genau (starker PC)</option><option value="tiny">Whisper KI – schnell</option><option value="browser">Browser (Google)</option></select></div>
 <div class="st"><span><b>KI-Pilot (Claude)</b><br><small style="color:var(--mute)">Versteht auch freie Funksprüche, braucht aber dein Claude-Nutzungslimit (ca. 2'000 Tokens pro Anfrage). <span id="aiN"></span></small></span><button id="aiB">Aus</button></div>
 <div class="st"><span><b>Gelernte Funksprüche</b><br><small style="color:var(--mute)">Was der KI-Pilot einmal verstanden hat, erkennt das Spiel danach ohne KI.</small></span><button id="lnB">0 · Löschen</button></div>
-<div class="st"><span><b>Darstellung</b></span><select id="thS"><option value="light">Hell (realistisch)</option><option value="dark">Dunkel (Radar)</option></select></div>
+<div class="st"><span><b>Ansicht</b></span><select id="vwS"><option value="3d">3D (Standard)</option><option value="2d">2D-Karte</option></select></div>
+<div class="st"><span><b>Darstellung</b><br><small style="color:var(--mute)">Dunkel zeigt immer die 2D-Radarkarte.</small></span><select id="thS"><option value="light">Hell (realistisch)</option><option value="dark">Dunkel (Radar)</option></select></div>
 <div class="st"><span><b>Rollwegnamen</b></span><button id="lbB" class="on">An</button></div>
 <div class="st"><span><b>Standnamen</b></span><button id="lbS" class="on">An</button></div>
 <div class="st"><span><b>Verkehrsdichte</b></span><select id="denS"><option value="0.7">Ruhig</option><option value="1" selected>Normal</option><option value="1.5">Spitzenzeit</option></select></div>
@@ -313,9 +321,9 @@ ALIAS.sort((a,b)=>b[0].length-a[0].length);
 let DATA,Nn,Ed,ADJ,EK,RW={},STANDS=[],G=null,AC=[],sel=null,speedMul=1,paused=true,simT=0,TWN=new Set();
 const PAIR_ACTIVE={'10/28':'28','16/34':'16','14/32':'14'};
 const LAND='14',DEPS=['28','16'];
-const CFG={key:store.get('atc-key','Space'),voice:store.get('atc-voice','1')==='1',rate:+store.get('atc-rate','1.1'),lang:store.get('atc-lang','en-US'),theme:store.get('atc-theme','light'),ai:store.get('atc-ai','0')==='1',lbT:store.get('atc-lbT','1')==='1',lbS:store.get('atc-lbS','1')==='1',den:+store.get('atc-den','1'),eng:store.get('atc-eng','base')};
-function saveCfg(){for(const[k,v]of Object.entries({key:CFG.key,voice:CFG.voice?'1':'0',rate:CFG.rate,lang:CFG.lang,theme:CFG.theme,lbT:CFG.lbT?'1':'0',ai:CFG.ai?'1':'0',lbS:CFG.lbS?'1':'0',den:CFG.den,eng:CFG.eng}))store.set('atc-'+k,v)}
-function applyTheme(){document.documentElement.classList.toggle('dk',CFG.theme==='dark');document.documentElement.classList.toggle('lt',CFG.theme!=='dark');$('thm').textContent=CFG.theme==='dark'?'☀ Hell':'🌙 Dunkel';$('thS').value=CFG.theme;view.style.background='';const b3=$('b3d');if(b3){b3.disabled=CFG.theme==='dark';b3.title=CFG.theme==='dark'?'3D gibt es nur im Tagmodus':'3D-Ansicht'}if(CFG.theme==='dark'&&V3)exit3D()}
+const CFG={key:store.get('atc-key','Space'),voice:store.get('atc-voice','1')==='1',rate:+store.get('atc-rate','1.1'),lang:store.get('atc-lang','en-US'),theme:store.get('atc-theme','light'),view:store.get('atc-view','3d'),ai:store.get('atc-ai','0')==='1',lbT:store.get('atc-lbT','1')==='1',lbS:store.get('atc-lbS','1')==='1',den:+store.get('atc-den','1'),eng:store.get('atc-eng','base')};
+function saveCfg(){for(const[k,v]of Object.entries({key:CFG.key,voice:CFG.voice?'1':'0',rate:CFG.rate,lang:CFG.lang,theme:CFG.theme,view:CFG.view,lbT:CFG.lbT?'1':'0',ai:CFG.ai?'1':'0',lbS:CFG.lbS?'1':'0',den:CFG.den,eng:CFG.eng}))store.set('atc-'+k,v)}
+function applyTheme(){document.documentElement.classList.toggle('dk',CFG.theme==='dark');document.documentElement.classList.toggle('lt',CFG.theme!=='dark');$('thm').textContent=CFG.theme==='dark'?'☀ Hell':'🌙 Dunkel';$('thS').value=CFG.theme;view.style.background='';if(CFG.theme==='dark'&&V3)exit3D()}
 applyTheme();
 
 // ================= camera =================
@@ -1094,12 +1102,12 @@ $('helpT').innerHTML=HELP.map(([t,rows])=>`<h3>${esc(t)}</h3><table>${rows.map((
 
 // ================= settings =================
 const keyName=k=>k==='Space'?'Leertaste':k.replace(/^Key/,'').replace(/^Digit/,'');
-function syncSet(){if(window.WASR){$('engRow').hidden=false;$('engS').value=CFG.eng;wStat()}$('keyB').textContent=keyName(CFG.key);$('kbS').textContent=keyName(CFG.key);$('voB').textContent=CFG.voice?'An':'Aus';$('voB').classList.toggle('on',CFG.voice);$('rateS').value=String(CFG.rate);$('langS').value=CFG.lang;$('lbB').textContent=CFG.lbT?'An':'Aus';$('lbB').classList.toggle('on',CFG.lbT);$('lbS').textContent=CFG.lbS?'An':'Aus';$('lbS').classList.toggle('on',CFG.lbS);$('denS').value=String(CFG.den);$('aiB').textContent=CFG.ai?'An':'Aus';$('lnB').textContent=Object.keys(LEARN).length+' · Löschen';$('aiB').classList.toggle('on',CFG.ai);$('aiN').textContent=aiCount?`Bisher ${aiCount} Anfragen in dieser Sitzung.`:'';$('pttH').textContent=`PTT: ${keyName(CFG.key)} halten · ${CFG.lang==='en-US'?'Englisch':'Deutsch'}`}
+function syncSet(){$('vwS').value=CFG.view;if(window.WASR){$('engRow').hidden=false;$('engS').value=CFG.eng;wStat()}$('keyB').textContent=keyName(CFG.key);$('kbS').textContent=keyName(CFG.key);$('voB').textContent=CFG.voice?'An':'Aus';$('voB').classList.toggle('on',CFG.voice);$('rateS').value=String(CFG.rate);$('langS').value=CFG.lang;$('lbB').textContent=CFG.lbT?'An':'Aus';$('lbB').classList.toggle('on',CFG.lbT);$('lbS').textContent=CFG.lbS?'An':'Aus';$('lbS').classList.toggle('on',CFG.lbS);$('denS').value=String(CFG.den);$('aiB').textContent=CFG.ai?'An':'Aus';$('lnB').textContent=Object.keys(LEARN).length+' · Löschen';$('aiB').classList.toggle('on',CFG.ai);$('aiN').textContent=aiCount?`Bisher ${aiCount} Anfragen in dieser Sitzung.`:'';$('pttH').textContent=`PTT: ${keyName(CFG.key)} halten · ${CFG.lang==='en-US'?'Englisch':'Deutsch'}`}
 let capKey=false;$('keyB').onclick=()=>{capKey=true;$('keyB').textContent='Taste drücken …'};
 addEventListener('keydown',e=>{if(capKey){e.preventDefault();if(e.code!=='Escape')CFG.key=e.code;capKey=false;saveCfg();syncSet()}},true);
 $('voB').onclick=()=>{CFG.voice=!CFG.voice;if(!CFG.voice){sayQ.length=0;try{tts&&tts.stop()}catch(e){}}saveCfg();syncSet()};
 $('rateS').onchange=()=>{CFG.rate=+$('rateS').value;saveCfg()};$('langS').onchange=()=>{CFG.lang=$('langS').value;saveCfg();syncSet();wBoot()};$('engS').onchange=()=>{CFG.eng=$('engS').value;saveCfg();syncSet();wBoot()};
-$('thS').onchange=()=>{CFG.theme=$('thS').value;saveCfg();applyTheme()};$('thm').onclick=()=>{CFG.theme=CFG.theme==='dark'?'light':'dark';saveCfg();applyTheme()};
+$('thS').onchange=()=>{CFG.theme=$('thS').value;saveCfg();applyTheme();auto3D()};$('thm').onclick=()=>{CFG.theme=CFG.theme==='dark'?'light':'dark';saveCfg();applyTheme();auto3D()};
 $('lbB').onclick=()=>{CFG.lbT=!CFG.lbT;saveCfg();syncSet();layoutLabels()};$('lbS').onclick=()=>{CFG.lbS=!CFG.lbS;saveCfg();syncSet();layoutLabels()};
 $('denS').onchange=()=>{CFG.den=+$('denS').value;saveCfg()};
 $('aiB').onclick=()=>{CFG.ai=!CFG.ai;saveCfg();syncSet()};
@@ -1110,20 +1118,21 @@ document.querySelectorAll('.dlg').forEach(d=>d.addEventListener('click',e=>{if(e
 syncSet();
 
 // ================= push to talk =================
-let heard='',finals='',SRn=window.SpeechRecognition||window.webkitSpeechRecognition,nat=null,wOn=false;
+let heard='',finals='',SRn=window.atcDesktop?null:window.SpeechRecognition||window.webkitSpeechRecognition,nat=null,wOn=false;
 // ---- Whisper engine (GitHub/desktop version) ----
 function useW(){return!!(window.WASR&&WASR.status==='ready'&&CFG.eng!=='browser'&&/^en/.test(CFG.lang))}
-var wHideT=0;
+var wHideT=0;if(window.atcDesktop){if(CFG.eng==='browser')CFG.eng='base';for(const o of $('engS').options)if(o.value==='browser')o.remove()}// the browser's own recognition does not exist in the Windows program
+
 function wStat(){const W=window.WASR;if(!W)return;const n=$('engN'),s=$('asrS');let t='';
- if(CFG.eng==='browser'||!/^en/.test(CFG.lang))t=CFG.eng==='browser'?'':'(Whisper nur für Englisch – Deutsch nutzt die Browser-Erkennung)';
+ if(CFG.eng==='browser'||!/^en/.test(CFG.lang))t=CFG.eng==='browser'?'':window.atcDesktop?'(Im Windows-Programm nur auf Englisch – Deutsch bitte tippen oder im Browser spielen)':'(Whisper nur für Englisch – Deutsch nutzt die Browser-Erkennung)';
  else if(W.status==='loading')t=`Lade KI-Modell … ${W.progress>=0?Math.round(W.progress*100)+'%':Math.round(W.mb||0)+' MB'}`;
  else if(W.status==='ready')t=`Bereit (${W.device==='webgpu'?'Grafikkarte':'Prozessor'})${W.lastMs?' · letzte Erkennung '+(W.lastMs/1000).toFixed(1)+' s':''}`;
- else if(W.status==='error')t='Laden fehlgeschlagen – Browser-Erkennung aktiv ('+W.err.slice(0,80)+')';
+ else if(W.status==='error')t='Laden fehlgeschlagen ('+W.err.slice(0,80)+')';
  if(n)n.textContent=t?'Status: '+t:'';
  $('ptt').classList.toggle('wb',useW());
  if(s){clearTimeout(wHideT);if(W.status==='loading'&&CFG.eng!=='browser')s.textContent='🧠 Spracherkennung lädt … '+(W.progress>=0?Math.round(W.progress*100)+'%':Math.round(W.mb||0)+' MB');
   else if(W.status==='ready'&&s.textContent){s.textContent='🧠 KI-Spracherkennung bereit';wHideT=setTimeout(()=>s.textContent='',2500)}
-  else if(W.status==='error'){s.textContent='⚠ KI-Spracherkennung nicht verfügbar – nutze Browser';wHideT=setTimeout(()=>s.textContent='',5000)}}}
+  else if(W.status==='error'){s.textContent='⚠ KI-Spracherkennung nicht verfügbar'+(window.atcDesktop?'':' – nutze Browser');wHideT=setTimeout(()=>s.textContent='',5000)}}}
 function wBoot(){const W=window.WASR;if(!W)return;W.onStatus=wStat;if(CFG.eng==='browser'||!/^en/.test(CFG.lang)){wStat();return}
  if(W.status==='ready'&&W.model===CFG.eng){wStat();return}W.load(CFG.eng).catch(()=>{})}
 // words Whisper is told to expect: active callsigns first, then tower phraseology and taxiway names
@@ -1257,24 +1266,33 @@ function animTick(dt,sdt){
 
 // ================= installable app (GitHub version) =================
 if('serviceWorker'in navigator&&location.protocol==='https:'&&!window.claude){navigator.serviceWorker.register('sw.js').catch(()=>{})}
-let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e});
-$('inst').onclick=async()=>{if(instEv){instEv.prompt();try{const c=await instEv.userChoice;if(c&&c.outcome==='accepted')$('inst').hidden=true}catch(e){}instEv=null;return}$('dInst').hidden=false};
-if(matchMedia('(display-mode: standalone)').matches)$('inst').hidden=true;
-if(location.hash==='#download')setTimeout(()=>{if(instEv)$('inst').click();else $('dInst').hidden=false},1500);
+let instEv=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();instEv=e;$('pwaB').hidden=false});
+$('inst').onclick=()=>{$('dInst').hidden=false};
+$('pwaB').onclick=async()=>{if(!instEv)return;instEv.prompt();try{const c=await instEv.userChoice;if(c&&c.outcome==='accepted'){$('inst').hidden=true;$('dInst').hidden=true}}catch(e){}instEv=null;$('pwaB').hidden=true};
+if(window.atcDesktop||matchMedia('(display-mode: standalone)').matches)$('inst').hidden=true;
+if(location.hash==='#download')setTimeout(()=>{$('dInst').hidden=false},500);
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
+// ================= live updates =================
+// version.json names the published version. The Windows program answers this address with the version it has already downloaded.
+let myVer=0;async function verCheck(){if(!/^(https?|app):$/.test(location.protocol)||window.claude)return;try{const r=await fetch('version.json',{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).version|0;if(!myVer)myVer=v;else if(v>myVer)$('upd').hidden=false}catch(e){}}
+verCheck();setInterval(verCheck,3e5);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});
+$('updB').onclick=()=>location.reload();$('updX').onclick=()=>{$('upd').hidden=true};
 // ================= 3D view =================
 var V3=null,v3Busy=false;
 function loadJS(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error(src));document.head.appendChild(s)})}
+// 3D is the standard view; the choice is remembered. The dark radar theme always shows the 2D map.
+function auto3D(){if(CFG.view==='3d'&&CFG.theme!=='dark')enter3D()}
+function setView(v){CFG.view=v;if(v==='3d')CFG.theme='light';saveCfg();applyTheme();syncSet();if(v==='3d')enter3D();else exit3D()}
 async function enter3D(){if(V3||v3Busy||!DATA||CFG.theme==='dark')return;v3Busy=true;
  const host=document.createElement('div');host.id='v3';view.insertBefore(host,sv.nextSibling);const st=document.createElement('div');st.id='v3st';st.textContent='3D wird geladen …';host.appendChild(st);
  try{if(!window.THREE)await loadJS('three.min.js');if(!window.AC3D)await loadJS('models3d.js');if(!window.ACGLB){await loadJS('GLTFLoader.js');await loadJS('meshopt_decoder.js');await loadJS('aircraft-glb.js')}await ACGLB.load(AC.map(a=>a.type));if(!window.Airport3D)await loadJS('airport3d.js').catch(()=>{});if(!window.Boden3D)await loadJS('boden3d.js').catch(()=>{});if(!window.Fahrzeuge3D)await loadJS('fahrzeuge3d.js').catch(()=>{});if(!window.View3D)await loadJS('view3d.js');
   const t=document.createElement('canvas').getContext('webgl2')||document.createElement('canvas').getContext('webgl');if(!t)throw new Error('WebGL fehlt');
-  V3=View3D.create({AC:()=>AC,RW,Ed,Nn,BRS:()=>BRS,TYPES,GEO,simT:()=>simT,speed:()=>G&&!paused&&!G.over?speedMul:0,sel:()=>sel,select:a=>{select(a)},svgUrl:'map.svg',worldUrl:'world3d.json',mapBox:[-2600,-4000,5900,7000],status:x=>{st.textContent=x},exit:exit3D,pttKey:()=>CFG.key},host);
+  V3=View3D.create({AC:()=>AC,RW,Ed,Nn,BRS:()=>BRS,TYPES,GEO,simT:()=>simT,speed:()=>G&&!paused&&!G.over?speedMul:0,sel:()=>sel,select:a=>{select(a)},svgUrl:'map.svg',worldUrl:'world3d.json',mapBox:[-2600,-4000,5900,7000],status:x=>{st.textContent=x},exit:()=>setView('2d'),pttKey:()=>CFG.key},host);
   host.appendChild(st);sv.style.visibility='hidden';mmInit();setTimeout(mmLayout,50);$('b3d').classList.add('on');$('b3d').textContent='🗺 2D';document.documentElement.classList.add('v3on')}
- catch(e){console.error(e);st.textContent='3D konnte nicht gestartet werden ('+e.message+')';setTimeout(()=>host.remove(),3500)}
- v3Busy=false}
+ catch(e){console.error(e);st.textContent='3D konnte nicht gestartet werden ('+e.message+'). Du siehst die 2D-Karte.';setTimeout(()=>host.remove(),6000)}
+ v3Busy=false;if(V3&&(CFG.theme==='dark'||CFG.view==='2d'))exit3D()}
 function exit3D(){if(!V3)return;V3.destroy();V3=null;const h=$('v3');if(h)h.remove();sv.style.visibility='';$('b3d').classList.remove('on');$('b3d').textContent='🧊 3D';document.documentElement.classList.remove('v3on');for(const a of AC)a._dz=1;applyCam()}
-$('b3d').onclick=()=>V3?exit3D():enter3D();
+$('b3d').onclick=()=>setView(V3?'2d':'3d');$('vwS').onchange=()=>setView($('vwS').value);
 // ---------- minimap in 3D mode: the plain day map (no aircraft), zoom with the wheel, drag to pan, click to move the camera ----------
 const MM={svg:null,vb:null,full:[-2600,-4000,5900,7000],busy:false};
 async function mmInit(){if(MM.svg||MM.busy)return;MM.busy=true;try{const txt=await fetch('map.svg').then(r=>r.text());const doc=new DOMParser().parseFromString(txt,'image/svg+xml');const el=document.importNode(doc.documentElement,true);
@@ -1310,7 +1328,7 @@ setInterval(()=>{if(V3)mmLayout()},600);addEventListener('resize',()=>{if(V3)mmL
   bridges();DATA=data;buildGraph();
   STANDS=DATA.S.map(s=>({...s,short:s.n.replace(/^(Gate|Stand) /,''),kind:s.n.startsWith('Gate')?'GATE':'STAND'}));
   TWN=new Set(Ed.filter(e=>!e.rw&&e.n).map(e=>e.n));
-  buildLabels();fit();$('load').remove();initParked();
+  buildLabels();fit();$('load').remove();initParked();window.atcDesktop&&atcDesktop.started();auto3D();
  }catch(err){$('load').textContent='Karte konnte nicht geladen werden.';console.error(err)}
  requestAnimationFrame(loop)})();
 }
