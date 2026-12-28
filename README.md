@@ -8,7 +8,7 @@ Spracherkennung: Chrome oder Edge. Kartendaten: X-Plane Scenery Gateway (Communi
 
 ## Herunterladen
 
-**Windows-Programm:** [ATC-Manager-Setup.exe](https://github.com/kevinspillmann2-arch/atc-manager/releases/latest/download/ATC-Manager-Setup.exe) (Windows 10/11, 64 Bit)
+**Windows-Programm:** https://kevinspillmann2-arch.github.io/atc-manager/#windows öffnen und auf **⬇ Für Windows herunterladen** klicken (Windows 10/11, 64 Bit).
 
 Eigenes Fenster, Symbol auf dem Desktop, läuft auch ohne Internet. Das Programm ist nicht signiert, deshalb warnt Windows beim ersten Start: *Weitere Informationen* → *Trotzdem ausführen*.
 
@@ -24,7 +24,7 @@ Das Spiel startet in 3D: Tower-Sicht aus der Kanzel (Fernglas-Zoom mit dem Mausr
 2. `node tools/version.js` aufrufen. Das schreibt `version.json`. **Ohne diesen Schritt bekommt das Windows-Programm kein Update.**
 3. Alles nach `main` übernehmen.
 
-Einen neuen Installer braucht es nur, wenn sich `desktop/main.js`, `desktop/spiel.js`, `desktop/preload.js` oder Electron ändern: `version` in `desktop/package.json` erhöhen, dann `cd desktop && npm install && npm run build`. Das Ergebnis `desktop/dist/ATC-Manager-Setup.exe` kommt in ein neues GitHub-Release. `appId` und `name` nie ändern.
+Einen neuen Installer braucht es nur, wenn sich `desktop/main.js`, `desktop/spiel.js`, `desktop/preload.js` oder Electron ändern: `version` in `desktop/package.json` erhöhen, dann `cd desktop && npm install && npm run release`. Das legt den Installer in Stücken nach `desktop/setup/`, der Knopf im Spiel setzt sie zusammen und prüft die Prüfsumme. Die Stücke sind rund 127 MB gross, deshalb nur bei Bedarf neu erzeugen. `appId` und `name` nie ändern.
 
 Prüfen: `node desktop/test/updates.js` und `xvfb-run -a node desktop/test/programm.js` (nach `node desktop/prepare.js`).
 
