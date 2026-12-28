@@ -22,7 +22,9 @@ window.View3D={create(api,host){
  const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance'});
  // picture quality: ultra, hoch and mittel use the pipeline in grafik.js, niedrig draws directly
  const GX=window.Grafik,WEAK=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||(navigator.deviceMemory||8)<8;let want=api.gfx?api.gfx():'auto',tier=want==='auto'?(WEAK?'niedrig':(api.gfxLast&&api.gfxLast())||'hoch'):want;if(!GX)tier='niedrig';
- let PR_MAX=Math.min(devicePixelRatio||1,GX&&GX.LEVEL[tier]?GX.LEVEL[tier].pr:1.5);let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(W(),H());renderer.outputEncoding=THREE.sRGBEncoding;
+ // resolution: a fixed factor from the settings, or automatic: starts with the screen's own pixels and goes finer while the picture stays smooth
+ const DPR=()=>devicePixelRatio||1,fits=p=>Math.min(p,Math.sqrt(14.8e6/Math.max(1,W()*H()))),resOf=()=>api.res?api.res():'auto';let res=resOf(),PR_MAX=1,PR=1;
+ const setPR=pr=>{if(res==='auto'){PR_MAX=fits(Math.max(DPR()>1?Math.min(DPR(),pr):1,WEAK?1:pr));PR=Math.min(DPR(),PR_MAX)}else PR=PR_MAX=fits(DPR()*res)};setPR(1.5);renderer.setPixelRatio(PR);renderer.setSize(W(),H());renderer.outputEncoding=THREE.sRGBEncoding;
  renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
  const cv=renderer.domElement;cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';host.appendChild(cv);
@@ -430,11 +432,11 @@ window.View3D={create(api,host){
  const FOG0=scene.fog.color.clone(),FOGG=new THREE.Color(0x9aa2a8),SUN0=sun.color.clone(),SUNG=new THREE.Color(0xdfe6ee);
  async function setTier(k){if(postBusy||!alive)return;postBusy=true;tier=k;try{const old=post;const p=GX&&GX.LEVEL[k]?await GX.create({renderer,scene,camera,sunDir,noise:noiseTex,level:k}):null;if(!alive){p&&p.dispose();return}post=p;old&&old.dispose();HB=post?3:1;
    const m=post?post.L.shadow:2048;if(sun.shadow.mapSize.x!==m){sun.shadow.mapSize.set(m,m);sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null}sun2.visible=!!post;far2.x=1e9;renderer.toneMapping=post?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;renderer.shadowMap.needsUpdate=true;
-   lmat.color.setScalar(HB);rpts.material.color.setScalar(HB);PR_MAX=Math.min(devicePixelRatio||1,post?post.L.pr:1.5);PR=PR_MAX;FR.size=true;api.gfxNow&&api.gfxNow(post?k:'niedrig',want==='auto')}
+   lmat.color.setScalar(HB);rpts.material.color.setScalar(HB);setPR(post?post.L.pr:WEAK?1.5:DPR()>1?1.5:1);FR.cap=9;FR.size=true;api.gfxNow&&api.gfxNow(post?k:'niedrig',want==='auto')}
   catch(e){console.warn('Grafik',e);post=null;HB=1;sun2.visible=false;lmat.color.setScalar(1);rpts.material.color.setScalar(1);renderer.toneMapping=THREE.ACESFilmicToneMapping;api.gfxNow&&api.gfxNow('niedrig',false)}finally{postBusy=false}}
  function applyWeather(dt){if(!WX)return;if(api.gfx&&api.gfx()!==want&&!postBusy){want=api.gfx();setTier(want==='auto'?(WEAK?'niedrig':'hoch'):want)}
-  WX.step(api.weather?api.weather():'schoen',dt);const s=WX.s,g=Math.min(1,s.dark*1.5);sun.intensity=1.55*s.sun+.02;sun.color.copy(SUN0).lerp(SUNG,g);hemi.intensity=(.62+.62*(1-s.sun))*s.amb*(1-.35*s.dark)+s.flash*.9;
-  scene.fog.color.copy(FOG0).lerp(FOGG,g);/* without the pipeline the scene's own fog has to show bad weather */scene.fog.far=post?42000:Math.min(42000,3/(s.fog+7.2e-5));scene.fog.near=post?5000:scene.fog.far*.05;scene.background.copy(scene.fog.color);
+  WX.step(api.weather?api.weather():'schoen',dt);const s=WX.s,g=Math.min(1,s.dark*1.5);sun.intensity=(post?1.95:1.55)*s.sun+.02;sun.color.copy(SUN0).lerp(SUNG,g);hemi.groundColor.setHex(post?0x6c675a:0x6f7d52);hemi.intensity=((post?.54:.62)+.62*(1-s.sun))*s.amb*(1-.35*s.dark)+s.flash*.9;
+  scene.fog.color.copy(FOG0).lerp(FOGG,g);/* without the pipeline the scene's own fog has to show bad weather */scene.fog.far=post?1e9:Math.min(42000,3/(s.fog+7.2e-5));scene.fog.near=post?9e8:scene.fog.far*.05;scene.background.copy(scene.fog.color);
   const d=scene.userData.dome;d.visible=!post;d.material.color.setRGB(1-.22*g,1-.32*g,1-.4*g);const q=Math.min(1,s.dark+s.fog*300);lmat.opacity=.38+.55*q;if(post){lmat.color.setScalar(1+1.6*q);rpts.material.color.setScalar(1.5+1.5*q)}}
  // toolbar
  const bar=document.createElement('div');bar.style.cssText='position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;z-index:3';
@@ -458,7 +460,7 @@ window.View3D={create(api,host){
   const v=Math.max(25,C.dist*0.9)*dt*fast,y=C.oyaw*D2R;// forward = from camera towards the target on the ground
   C.tx+=(-Math.sin(y)*f-Math.cos(y)*r)*v;C.ty+=(Math.cos(y)*f-Math.sin(y)*r)*v}
  const FR={n:0,acc:0,c:0,skip:0};renderer.shadowMap.needsUpdate=true;if(GX&&GX.LEVEL[tier])setTier(tier);
- function frame(dt){if(!alive)return;if(FR.size){FR.size=false;renderer.setPixelRatio(PR);renderer.setSize(W(),H());camera.aspect=W()/H();camera.updateProjectionMatrix()}/* resizing clears the picture: only right before drawing */const t=performance.now()/1000;keyCam(Math.min(dt,0.1));
+ function frame(dt){if(!alive)return;if(resOf()!==res){res=resOf();setPR(post?post.L.pr:1.5);FR.cap=9;FR.size=true}if(FR.size){FR.size=false;if(res!=='auto')setPR(1);api.resNow&&api.resNow(Math.round(W()*PR)+' × '+Math.round(H()*PR));renderer.setPixelRatio(PR);renderer.setSize(W(),H());camera.aspect=W()/H();camera.updateProjectionMatrix()}/* resizing clears the picture: only right before drawing */const t=performance.now()/1000;keyCam(Math.min(dt,0.1));
   for(const o of B3)updBridge(o);
   updAircraft(dt,t);drawFar();if(ground)ground.frame(dt*api.speed(),api.simT()+t*.05,AC3.values());
   // windsocks sway, PAPI colours, approach "rabbit"
@@ -468,7 +470,7 @@ window.View3D={create(api,host){
   const s=api.sel();if(s&&s.act){ring.visible=true;ring.position.set(s.x,s.alt*0.3048+0.3,s.y);const r=s.T.S*0.62;ring.scale.set(r,1,r)}else ring.visible=false;
   applyCamera();applyWeather(Math.min(dt,.1));if(PT)PT.step(dt*Math.min(4,api.speed()),t,WX,camera,AC3.values(),AC3D.SPEC);FR.n++;if(FR.n%2===0)renderer.shadowMap.needsUpdate=true;if(post)post.render(WX,t);else renderer.render(scene,camera);if(FR.n%2===0)updLabels();
   // adaptive resolution: keep the frame rate up on slower machines
-  FR.acc+=dt;FR.c++;if(FR.acc>2){const fps=FR.c/FR.acc;FR.acc=0;FR.c=0;const low=fps<40;FR.lo=low?(FR.lo||0)+1:0;FR.hi=fps>58?(FR.hi||0)+1:0;const np=FR.lo>1?Math.max(0.7,PR-0.15):FR.hi>9?Math.min(PR_MAX,PR+0.1):PR;if(np!==PR)FR.lo=FR.hi=0;if(want==='auto'&&post&&PR<=.71&&FR.lo>2&&fps<32){FR.lo=0;setTier(tier==='hoch'?'mittel':'niedrig')}if(Math.abs(np-PR)>0.01){PR=np;FR.size=true}}}
+  FR.acc+=dt;FR.c++;if(FR.acc>2){const fps=FR.c/FR.acc;FR.acc=0;FR.c=0;const low=fps<40;FR.lo=low?(FR.lo||0)+1:0;FR.hi=fps>58?(FR.hi||0)+1:0;let np=PR;if(res==='auto'){if(FR.up){if(fps<56){FR.cap=FR.up;np=FR.up}FR.up=0}else if(FR.lo>1)np=Math.max(0.7,PR-0.15);else if(FR.hi>4&&PR+.05<Math.min(PR_MAX,FR.cap||9)){np=Math.min(PR_MAX,PR+.15);FR.up=PR}}if(np!==PR)FR.lo=FR.hi=0;if(want==='auto'&&post&&PR<=.71&&FR.lo>2&&fps<32){FR.lo=0;setTier(tier==='hoch'?'mittel':'niedrig')}if(Math.abs(np-PR)>0.01){PR=np;FR.size=true}}}
  return{C,scene,camera,frame,get tier(){return post?tier:'niedrig'},wx:WX,parts:PT,get post(){return post},renderer,AC3:()=>AC3.values(),destroy(){alive=false;post&&post.dispose();PT&&PT.dispose();removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',blur);ro.disconnect();renderer.dispose();cv.remove();labels.remove();bar.remove();hint.remove()},setMode};
 }};
 })();
