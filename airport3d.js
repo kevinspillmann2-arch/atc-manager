@@ -1,28 +1,91 @@
 /* ATC Manager – the real Zürich airport for the 3D view: buildings (swissBUILDINGS3D), relief (swissALTI3D, DHM25), trees (swissSURFACE3D)
-   and aerial images (SWISSIMAGE), © swisstopo. Files in models/flughafen are made by tools/flughafen. World frame as in view3d.js: x east, y up, z south. */
+   © swisstopo; the ground is made by this file from the vector map and self-made textures. Files in models/flughafen are made by tools/flughafen. World frame as in view3d.js: x east, y up, z south. */
 (function(){
 'use strict';
 const P='models/flughafen/';
 async function unzip(n){const r=await fetch(P+n);if(!r.ok)throw new Error(n);return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
-function tex(n,o={}){return new Promise((res,rej)=>new THREE.TextureLoader().load(P+n,t=>{if(!o.data)t.encoding=THREE.sRGBEncoding;if(o.wrap){t.wrapS=THREE.RepeatWrapping;t.wrapT=o.clampV?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping}t.anisotropy=o.an||8;res(t)},undefined,()=>rej(new Error(n))))}
+function tex(n,o={}){return new Promise((res,rej)=>new THREE.TextureLoader().load(P+n,t=>{if(!o.data)t.encoding=THREE.sRGBEncoding;if(o.wrap){t.wrapS=THREE.RepeatWrapping;t.wrapT=o.clampV?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping}t.anisotropy=o.an||8;if(o.flat)t.flipY=false;res(t)},undefined,()=>rej(new Error(n))))}
+/** The ground, made without aerial images: grass, soil and hard ground on the terrain, asphalt and concrete surfaces, runways with rubber marks,
+    and all painted lines as geometry, so that they stay sharp at any distance. */
+const RWS=[[-803.8,-98.6,5.9,2504.3],[-1006.5,-2773.1,47.2,0],[-917.3,-1959.7,64.9,0]];
+const GLSL=`varying vec3 vP;varying vec4 vU;uniform sampler2D dm,tMask,tTon,tAbn,tA,tB,tG,tE,nA,nB,nG,nE;uniform vec4 uR[3];const float ME=0.2158;vec3 gN=vec3(0.0);\n#if __VERSION__>=300\n#define texGrad textureGrad\n#else\n#define texGrad(t,u,x,y) texture2D(t,u)\n#endif
+ float h21(vec2 p){p=fract(p*vec2(0.1031,0.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+ vec2 ro(vec2 p){return vec2(p.x*0.8-p.y*0.6,p.x*0.6+p.y*0.8);}
+ vec3 dn(sampler2D t,vec2 uv){vec3 n=texture2D(t,uv).xyz*2.0-1.0;return vec3(n.x,0.0,n.y);}
+ float rubber(vec2 p){float r=0.0;for(int i=0;i<3;i++){vec4 q=uR[i];float a=q.z,s=sin(a),k=cos(a);vec2 d=p-q.xy;float u=d.x*k+d.y*s,v=-d.x*s+d.y*k;if(u<0.0||u>q.w||abs(v)>24.0)continue;
+   float e=min(u,q.w-u),z=smoothstep(180.0,360.0,e)*(1.0-smoothstep(620.0,1150.0,e)),l=exp(-pow((abs(v)-3.9)/2.0,2.0))+0.55*exp(-pow(v/8.0,2.0));
+   float st=texture2D(dm,vec2(u/260.0,v/5.5)).r*0.6+texture2D(dm,vec2(u/90.0,v/17.0)).g*0.7;r+=l*(0.16+0.95*z)*(0.35+0.85*st);}return clamp(r,0.0,1.0);}
+ vec3 wear(vec2 p){return texture2D(tAbn,(p-vec2(-1200.0,-2950.0))/vec2(3200.0,5680.0)).rgb;}`;
+function Boden({mesh,part,fb,c,T}){const N=!!T.nA,h=new Uint32Array(fb,0,1)[0],J=JSON.parse(new TextDecoder().decode(new Uint8Array(fb,4,h))),nt=J.f.reduce((a,b)=>a+b,0),F=new Float32Array(fb,4+h,nt*5);let o=4+h+nt*20;const LP=new Float32Array(fb,o,J.nv*2),LO=new Float32Array(fb,o+J.nv*8,J.nv*2),LI=new Uint32Array(fb,o+J.nv*16,J.ni),LC=new Uint8Array(fb,o+J.nv*16+J.ni*4,J.nv);
+ {let i=J.f[0]+J.f[1];for(let k=0;k<3;k++)RWS[k][3]=F[nt*4+i+k*6]}// real runway lengths from the file
+ const U={dm:{value:c.noise},uR:{value:RWS.map(r=>new THREE.Vector4(r[0],r[1],r[2]*Math.PI/180,r[3]))}};for(const k in T)U[k]={value:T[k]};
+ const material=(body,o={},vert='')=>{const m=new THREE.MeshStandardMaterial({roughness:.94,metalness:0,envMapIntensity:0,...o});m.onBeforeCompile=s=>{Object.assign(s.uniforms,U,m.userData.u||{});
+   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vP;varying vec4 vU;'+(m.userData.vd||'')).replace('#include <begin_vertex>','#include <begin_vertex>\nvU=vec4(0.0);'+vert+'\nvP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\n'+(N?'#define NM\n':'')+GLSL).replace('#include <map_fragment>','{vec2 p=vP.xz;vec3 c=vec3(0.2);'+body+'diffuseColor.rgb=c;}')
+    .replace('#include <normal_fragment_maps>',(m.userData.flat?'normal=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz);\n':'')+'#ifdef NM\nnormal=normalize(normal+(viewMatrix*vec4(gN,0.0)).xyz);\n#endif')};m.customProgramCacheKey=()=>body+vert+N+!!m.userData.flat;return m};
+ // ---- terrain: grass, fields, forest floor, roads and yards
+ const land=material(`vec2 q=vec2((p.x+2600.0)/5900.0,(p.y+4000.0)/7000.0);vec3 m=texture2D(tMask,q).rgb,t=texture2D(tTon,q).rgb;float n1=texture2D(dm,p/9.0).r,n2=texture2D(dm,p/43.0).g,n3=texture2D(dm,p/310.0).b;
+   float d=(m.r-0.5)*20.0+(n1-0.5)*0.5,aa=max(fwidth(d),0.12),hd=smoothstep(-aa,aa,d);float L=length(fwidth(p)),far=smoothstep(0.02,0.35,L);
+   vec3 g1=texture2D(tG,p/5.0).rgb/ME,g2=texture2D(tG,ro(p)/21.0).rgb/ME;t=mix(vec3(dot(t,vec3(0.33))),t,1.12)*1.30;t=mix(t,t*vec3(1.16,1.02,0.72),0.35*n2);
+   vec3 g=t*mix(g1,vec3(1.0),0.25+0.45*far)*mix(vec3(1.0),g2,0.45)*(0.78+0.30*n2+0.16*n3);
+   vec2 ms=ro(p);float mow=smoothstep(-0.2,0.2,sin(ms.x*0.42+n2*0.5));g*=1.0+(mow-0.5)*0.055;
+   vec3 e=texture2D(tE,p/6.0).rgb/ME;vec3 so=e*mix(vec3(0.17,0.125,0.075),t*1.1,0.45);g=mix(g,so,smoothstep(0.35,0.75,m.b+(n1-0.5)*0.25)*0.8);
+   vec3 fo=e*vec3(0.046,0.052,0.024);g=mix(g,fo,smoothstep(0.3,0.75,m.g)*0.85);
+   float fr=smoothstep(-1.5,-0.1,d+(n2-0.5)*1.1)*(1.0-hd);g=mix(g,so*1.15,fr*0.65);
+   vec3 a1=texture2D(tA,p/4.0).rgb/ME;float a2=texture2D(tA,ro(p)/15.0).g/ME;vec3 as=vec3(0.176,0.176,0.172)*mix(a1,vec3(1.0),0.3*far)*(0.62+0.38*a2)*(0.78+0.34*n3+0.16*n2);
+   c=mix(g,as,hd);
+   #ifdef NM
+   gN=mix(dn(nG,p/5.0)*0.55,dn(nA,p/4.0)*0.35,hd)*(1.0-far);
+   #endif
+   `);
+ mesh(part(()=>1,()=>[0,0]),land,0,1);
+ // ---- pavement
+ const asph=(base)=>`vec3 w=wear(p);float L=length(fwidth(p)),far=smoothstep(0.02,0.3,L),n2=texture2D(dm,p/37.0).g,n1=texture2D(dm,p/6.0).r;vec3 a1=texture2D(tA,p/4.0).rgb/ME;float a2=texture2D(tA,ro(p)/14.3).g/ME;
+   c=${base}*mix(a1,vec3(1.0),0.25*far)*(0.66+0.34*a2)*(0.74+0.52*w.b)*(0.94+0.12*n2);`;
+ const end=`c*=1.0-0.42*w.r*(0.7+0.5*n1);c=mix(c,vec3(0.022,0.020,0.018),clamp(w.g*(0.55+0.6*n1),0.0,0.8));
+   #ifdef NM
+   gN*=1.0-far;
+   #endif
+   `;
+ const uv='vU=vec4(uvq,0.0);',vd='attribute vec3 uvq;';
+ const kinds=[asph('vec3(0.168,0.168,0.166)')+'gN=dn(nA,p/4.0)*0.42;'+end,
+  // concrete slabs, 6 m: joints with sealant, every slab a little different
+  `vec3 w=wear(p);float L=length(fwidth(p)),far=smoothstep(0.02,0.3,L),n2=texture2D(dm,p/37.0).g,n1=texture2D(dm,p/6.0).r;vec2 s=vU.xy/6.0,id=floor(s),f=fract(s),dx=dFdx(vU.xy)/5.0,dy=dFdy(vU.xy)/5.0;float r1=h21(id),r2=h21(id+57.3);vec2 of=vec2(r1,r2)*7.0;
+   vec3 b=texGrad(tB,vU.xy/5.0+of,dx,dy).rgb/ME;c=vec3(0.355,0.350,0.334)*b*(0.90+0.16*r1)*mix(1.0,0.86,step(0.955,r2))*(0.80+0.34*w.b)*(0.95+0.1*n2);
+   vec2 e=min(f,1.0-f)*6.0,wd=max(fwidth(vU.xy),vec2(1e-4));vec2 jl=clamp((vec2(0.014)-e)/wd+0.5,0.0,1.0)*min(vec2(1.0),vec2(0.028)/wd+0.12);float j=max(jl.x,jl.y);float ed=min(e.x,e.y);c*=1.0-0.13*(1.0-smoothstep(0.0,0.35,ed))*(0.5+n1);c=mix(c,vec3(0.05,0.049,0.046),j*0.85);
+   #ifdef NM
+   {vec3 q=texGrad(nB,vU.xy/5.0+of,dx,dy).xyz*2.0-1.0;gN=vec3(q.x,0.0,q.y)*0.30;}
+   #endif
+   `+end,
+  // runway: paving lanes, grooves across, rubber in the touchdown zones
+  asph('vec3(0.140,0.140,0.139)')+`{float v=vU.y,ln=abs(fract(v/7.5)-0.5)*7.5,q=fwidth(v);c*=1.0-0.20*(1.0-smoothstep(0.02,0.05+q,3.75-ln))*min(1.0,0.10/max(q,0.001));c*=0.95+0.10*h21(vec2(floor(v/7.5),floor(vU.x/420.0)));float gw=fwidth(vU.x);c*=1.0-0.10*(0.5+0.5*sin(vU.x*49.0))*(1.0-smoothstep(0.02,0.06,gw));c=mix(c,vec3(0.026,0.026,0.027),rubber(p)*0.80);}gN=dn(nA,p/4.0)*0.30;`+end,
+  asph('vec3(0.185,0.183,0.176)')+'gN=dn(nA,p/4.0)*0.42;'+end,asph('vec3(0.160,0.159,0.155)')+'gN=dn(nA,p/4.0)*0.42;'+end];
+ let s0=0;J.f.forEach((n,k)=>{const p=new Float32Array(n*3),q=new Float32Array(n*3),nn=new Float32Array(n*3),y=[.022,.022,.032,.026,.029][k];for(let i=0;i<n;i++){const j=s0+i;p[i*3]=F[j];p[i*3+1]=y;p[i*3+2]=F[nt+j];q[i*3]=F[nt*2+j];q[i*3+1]=F[nt*3+j];q[i*3+2]=F[nt*4+j];nn[i*3+1]=1}s0+=n;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(nn,3));g.setAttribute('uvq',new THREE.BufferAttribute(q,3));const m=material(kinds[k],{},uv);m.userData.vd=vd;m.userData.flat=1;m.extensions={derivatives:true,shaderTextureLOD:true};m.side=THREE.DoubleSide;mesh(g,m,0,1)});
+ // ---- painted lines: never thinner than about one pixel, instead they fade
+ {const n=J.nv,p=new Float32Array(n*3),nn=new Float32Array(n*3),cl=new Float32Array(n*3),of=new Float32Array(n*2),K=[[.80,.47,.025],[.74,.74,.71],[.52,.030,.022],[.030,.030,.031],[.030,.030,.031],[.1,.1,.1]];for(let i=0;i<n;i++){p[i*3]=LP[i];of[i*2]=LO[i];of[i*2+1]=LO[n+i];p[i*3+1]=.045;p[i*3+2]=LP[n+i];nn[i*3+1]=1;cl.set(K[LC[i]],i*3)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('normal',new THREE.BufferAttribute(nn,3));g.setAttribute('farbe',new THREE.BufferAttribute(cl,3));g.setAttribute('off',new THREE.BufferAttribute(of,2));g.setIndex(new THREE.BufferAttribute(LI,1));
+  const res=new THREE.Vector2(1280,720),m=material(`vec3 w=wear(p);float a=texture2D(tA,p/4.0).g/ME,n1=texture2D(dm,p/3.1).r,n2=texture2D(dm,p/19.0).g,far=smoothstep(0.02,0.2,length(fwidth(p)));c=vU.rgb*(0.86+0.14*a)*(0.90+0.16*n2);float ch=smoothstep(0.18,0.62,a*0.42+n1*0.55+n2*0.22);diffuseColor.a=vU.w*mix(0.70+0.30*ch,0.93,far);
+    c*=1.0-0.38*w.r;c=mix(c,vec3(0.03),0.55*w.g);c=mix(c,vec3(0.030),rubber(p)*0.62);`,{transparent:true,depthWrite:false,side:THREE.DoubleSide},`{vec4 a=projectionMatrix*modelViewMatrix*vec4(position,1.0),b=projectionMatrix*modelViewMatrix*vec4(position+vec3(off.x,0.0,off.y),1.0);float k=1.0;if(dot(off,off)>0.0&&a.w>0.5&&b.w>0.5){float q=length((a.xy/a.w-b.xy/b.w)*uRes*0.5);k=clamp(0.62/max(q,1e-4),1.0,14.0);}transformed.xz+=off*k;vU=vec4(farbe,1.0/k);}`);m.userData.vd='attribute vec3 farbe;attribute vec2 off;uniform vec2 uRes;';m.userData.u={uRes:{value:res}};m.userData.flat=1;
+  const o=mesh(g,m,0,1);o.frustumCulled=false;o.renderOrder=1;o.onBeforeRender=r=>r.getDrawingBufferSize(res)}}
 /* c = {scene, renderer, noise, status, big} */
 async function create(c){if(typeof DecompressionStream==='undefined')throw new Error('DecompressionStream fehlt');
  const st=c.status||(()=>{}),AN=c.renderer.capabilities.getMaxAnisotropy();st('Echter Flughafen wird geladen …');
  const J=await fetch(P+'flughafen.json').then(r=>{if(!r.ok)throw new Error('flughafen.json');return r.json()});
- const[rfb,eqb,gb,hb,tb,rb,tCore,tEnv,tNorth,tReg,tTree]=await Promise.all([unzip('daecher.gz'),unzip('dachaufbauten.gz'),unzip('gebaeude.gz'),unzip('gelaende.gz'),unzip('baeume.gz'),unzip('region.gz'),tex(c.big?'flughafen.webp':'flughafen_s.webp',{an:AN}),tex('umgebung.webp',{an:AN}),tex('nord.webp',{an:AN}),tex('region.webp',{an:4}),tex('baum.webp',{an:4})]);
+ const[rfb,eqb,gb,hb,tb,rb,tReg,tTree,fb,tMask,tTon,tAbn,tA,tB,tG,tE,nA,nB,nG,nE]=await Promise.all([unzip('daecher.gz'),unzip('dachaufbauten.gz'),unzip('gebaeude.gz'),unzip('gelaende.gz'),unzip('baeume.gz'),unzip('region.gz'),tex('region.webp',{an:4}),tex('baum.webp',{an:4}),unzip('flaechen.gz'),...['g_maske'+(c.big?'':'_s'),'g_ton','g_abnutzung'].map((n,i)=>tex(n+'.webp',{an:8,data:i!==1,flat:1})),...['asphalt','beton','gras','erde'].map(n=>tex('b_'+n+'.webp',{an:AN,wrap:1,flat:1})),...['asphalt','beton','gras','erde'].map(n=>c.big?tex('b_'+n+'_n.webp',{an:4,wrap:1,flat:1,data:1}):null)]);
  const group=new THREE.Group(),mesh=(g,m,cast,rec)=>{const o=new THREE.Mesh(g,m);o.castShadow=!!cast;o.receiveShadow=!!rec;group.add(o);return o};
- // photo ground: fine grain keeps the surface sharp when the camera is close
- const photo=(map,k=1)=>{const m=new THREE.MeshLambertMaterial({map});m.onBeforeCompile=s=>{s.uniforms.dm={value:c.noise};
+ // far landscape beyond the map: coloured by the regional picture
+ const photo=map=>{const m=new THREE.MeshLambertMaterial({map});m.onBeforeCompile=s=>{s.uniforms.dm={value:c.noise};
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <fog_vertex>','#include <fog_vertex>\nvW=(modelMatrix*vec4(position,1.0)).xz;');
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;uniform sampler2D dm;').replace('#include <map_fragment>',`#include <map_fragment>
-   {float a=texture2D(dm,vW/2.3).r,b=texture2D(dm,vW/7.9).r,q=texture2D(dm,vW/31.0).g;vec3 d=diffuseColor.rgb;float gr=clamp((d.g-max(d.r,d.b))*12.0,0.0,1.0);diffuseColor.rgb=d*mix(0.93+0.10*a+0.04*b,0.72+0.34*a+0.14*b+0.08*q,gr)*${k.toFixed(2)};}`)};return m};
+   {float a=texture2D(dm,vW/2.3).r,b=texture2D(dm,vW/7.9).r,q=texture2D(dm,vW/31.0).g;vec3 d=diffuseColor.rgb;float gr=clamp((d.g-max(d.r,d.b))*12.0,0.0,1.0);diffuseColor.rgb=d*mix(0.93+0.10*a+0.04*b,0.72+0.34*a+0.14*b+0.08*q,gr);}`)};return m};
  // ---- terrain inside the map box, split by texture
- const[nx,ny,dx,X0,Z0]=J.grid,H=new Int16Array(hb),CORE=[-700,-1140,2000,1540],NORTH=[-1140,-2900,500,-1140];
+ const[nx,ny,dx,X0,Z0]=J.grid,H=new Int16Array(hb);
  const part=(want,uv)=>{const id=new Int32Array(nx*ny).fill(-1),pos=[],u=[],ix=[];const v=(i,j)=>{const k=j*nx+i;if(id[k]<0){id[k]=pos.length/3;const x=X0+i*dx,z=Z0+j*dx;pos.push(x,H[k]/50,z);u.push(...uv(x,z))}return id[k]};
   for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){if(!want(X0+(i+.5)*dx,Z0+(j+.5)*dx))continue;const a=v(i,j),b=v(i+1,j),d=v(i,j+1),e=v(i+1,j+1);ix.push(a,d,b,b,d,e)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);g.computeVertexNormals();return g};
- const inn=(R,x,z)=>x>R[0]&&x<R[2]&&z>R[1]&&z<R[3],uC=(x,z)=>[(x+700)/2700,1-(z+1150)/2700],uE=(x,z)=>[(x+2600)/5900,1-(z+4000)/7000];
- mesh(part((x,z)=>inn(CORE,x,z),uC),photo(tCore),0,1);mesh(part((x,z)=>inn(NORTH,x,z),(x,z)=>[(x+1150)/1650,1-(z+2900)/1750]),photo(tNorth),0,1);mesh(part((x,z)=>!inn(CORE,x,z)&&!inn(NORTH,x,z),uE),photo(tEnv),0,1);
+ {const h=new Uint32Array(fb,0,1)[0];let i=0;for(let k=0;k<H.length;k++)H[k]-=13;for(const q of JSON.parse(new TextDecoder().decode(new Uint8Array(fb,4,h))).s)H[i+=q]-=45}// grass 26 cm below the pavement, about 1 m under it
+ Boden({mesh,part,fb,c,T:{tMask,tTon,tAbn,tA,tB,tG,tE,nA,nB,nG,nE}});
  // ---- region up to the horizon
  {const[n,s,x0,z0]=J.region,R=new Int16Array(rb),U=J.ruv,pos=[],u=[],ix=[];const box=(x,z,m)=>x>-2600+m&&x<3300-m&&z>-4000+m&&z<2980-m;
   for(let j=0;j<n;j++)for(let i=0;i<n;i++){const x=x0+i*s,z=z0+j*s;pos.push(x,R[j*n+i]/20-(box(x,z,0)?14:0),z);u.push(U[0]+U[1]*x+U[2]*z,U[3]+U[4]*x+U[5]*z)}
