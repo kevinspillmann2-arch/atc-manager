@@ -22,6 +22,11 @@ Die Piloten sprechen mit zwölf englischen KI-Stimmen (Kokoro-82M), berechnet au
 ## Ansicht
 Das Spiel startet in 3D: Tower-Sicht aus der Kanzel (Fernglas-Zoom mit dem Mausrad), freie Kamera oder eine Kamera, die einem Flugzeug folgt. Mit **🗺 2D** wechselst du zur Karte, das Spiel merkt sich die Wahl. **Dunkel** zeigt die 2D-Radarkarte. Ohne 3D-fähige Grafik läuft das Spiel in 2D.
 
+## Grafik und Wetter
+`grafik.js` zeichnet das 3D-Bild in mehreren Schritten: Szene mit hohem Helligkeitsumfang und Tiefe, globale Beleuchtung im Bildraum (Licht und Farbe naher Flächen), Spiegelungen auf nassem Boden, volumetrische Wolken mit Schatten, Dunst und Bloom. Dazu kommen zwei Schattenkarten (nah und weit) und Partikel für Regen, Gischt, Reifenrauch und Wirbel an den Flügelspitzen. Entfernte Flugzeuge, Fahrzeuge und Bäume werden per Instancing gezeichnet.
+
+Unter **Einstellungen → Grafik** gibt es Ultra, Hoch, Mittel und Niedrig (ohne Effekte). *Automatisch* beginnt mit Hoch, auf Handys mit Niedrig, und geht eine Stufe zurück, wenn das Bild dauerhaft ruckelt. **Einstellungen → Wetter** wählt Schön, Wolkig, Regen, Gewitter, Nebel oder Wechselhaft. Das Wetter ändert Aussehen und ATIS, nicht den Verkehr.
+
 ## Neue Version veröffentlichen
 1. Dateien ändern, bei neuen Dateien im Hauptordner auch die Liste in `sw.js` ergänzen und dort die Nummer in `atc-v…` erhöhen.
 2. `node tools/version.js` aufrufen. Das schreibt `version.json`. **Ohne diesen Schritt bekommt das Windows-Programm kein Update.**

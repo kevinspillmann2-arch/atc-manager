@@ -95,12 +95,12 @@ async function create(c){if(typeof DecompressionStream==='undefined')throw new E
  const nT=J.cls.reduce((a,b)=>a+b,0),nV=nT*3,ax=new Int16Array(gb,0,nV),ay=new Int16Array(gb,nV*2,nV),az=new Int16Array(gb,nV*4,nV),ti=new Uint8Array(gb,nV*6,nT);
  const env=window.ACGLB&&ACGLB.env&&ACGLB.env();
  const F={0:['f0',12,13.5],1:['f1',12,11.4],2:['f2',16,18],3:['f3',16,18],4:['f4',24,12,1],5:['f5',24,18],6:['f6',10,10],7:['f2',16,18],8:['f8',12,8.7],9:['f5',24,18]},TT={};
- await Promise.all([...new Set(Object.values(F).map(f=>f[0]))].map(async k=>{const o={wrap:1,clampV:k==='f4'};TT[k]=await Promise.all([tex(k+'.webp',o),tex(k+'_g.webp',{...o,data:1})])}));
+ await Promise.all([...new Set(Object.values(F).map(f=>f[0]))].map(async k=>{const o={wrap:1,clampV:k==='f4'};TT[k]=await Promise.all([tex(k+'.webp',o),tex(k+'_g.webp',{...o,data:1}),tex(k+'_n.webp',{...o,data:1}).catch(()=>null)])}));
  const PLASTER=[[1,1,1],[1,.97,.88],[.96,.93,.84],[.93,.94,.95],[1,.92,.78],[.9,.88,.84],[.98,.88,.8],[.86,.9,.92]].map(q=>new THREE.Color(...q));
  // split into 500 m tiles so that the parts out of view (or out of the shadow area) are skipped
  const tiles=(n,X,Z,s0=0)=>{const m=new Map();for(let t=0;t<n;t++){const v=(s0+t)*3,k=Math.floor((X[v]+X[v+1]+X[v+2])/24/500)*1000+Math.floor((Z[v]+Z[v+1]+Z[v+2])/24/500);let a=m.get(k);if(!a)m.set(k,a=[]);a.push(s0+t)}return[...m.values()]};
  let t0=0;
- J.cls.forEach((n0,k)=>{const s=t0;t0+=n0;if(!n0)return;const f=F[k>>1],[tm,tr]=TT[f[0]],house=(k>>1)===8,mat=new THREE.MeshStandardMaterial({map:tm,roughnessMap:tr,metalnessMap:tr,roughness:1,metalness:.62,envMap:env||null,envMapIntensity:.9,vertexColors:true,side:THREE.DoubleSide});
+ J.cls.forEach((n0,k)=>{const s=t0;t0+=n0;if(!n0)return;const f=F[k>>1],[tm,tr,tn]=TT[f[0]],house=(k>>1)===8,mat=new THREE.MeshStandardMaterial({map:tm,roughnessMap:tr,metalnessMap:tr,normalMap:tn,roughness:1,metalness:.62,envMap:env||null,envMapIntensity:.9,vertexColors:true,side:THREE.DoubleSide});
   for(const Q of tiles(n0,ax,az,s)){const n=Q.length,N=n*3,p=new Float32Array(N*3),nn=new Float32Array(N*3),u=new Float32Array(N*2),col=new Float32Array(N*3);
   for(let t=0;t<n;t++){const v=Q[t]*3,q=t*3;const A=[ax[v]/8,ay[v]/16,az[v]/8],B=[ax[v+1]/8,ay[v+1]/16,az[v+1]/8],C=[ax[v+2]/8,ay[v+2]/16,az[v+2]/8];
    let x=(B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]),y=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]),z=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;
@@ -109,9 +109,9 @@ async function create(c){if(typeof DecompressionStream==='undefined')throw new E
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(p,3));G.setAttribute('normal',new THREE.BufferAttribute(nn,3));G.setAttribute('uv',new THREE.BufferAttribute(u,2));G.setAttribute('color',new THREE.BufferAttribute(col,3));mesh(G,mat,1,1)}});
  // ---- roofs: gravel, green roof, membrane, bitumen, metal, clay tiles, solar field; [texture metres along, across]
  {const n=J.roof.reduce((a,b)=>a+b,0),N=n*3,rx=new Int16Array(rfb,0,N),ry=new Int16Array(rfb,N*2,N),rz=new Int16Array(rfb,N*4,N),an=new Uint8Array(rfb,N*6,n),cc=new Uint8Array(rfb,N*6+n,n*3),SZ=[[4.2,4.2],[6.5,6.5],[8,16],[6,10],[4.8,4.8],[4.8,5.4],[7,7]];
-  const RT=await Promise.all(SZ.map((_,i)=>Promise.all([tex('r'+i+'.webp',{wrap:1,an:AN}),tex('r'+i+'_g.webp',{wrap:1,data:1})])));let s=0;
-  J.roof.forEach((m,k)=>{const s0=s;s+=m;if(!m)return;const[tm,tr]=RT[k],[su,sv]=SZ[k];
-   const mat=new THREE.MeshStandardMaterial({map:tm,roughnessMap:tr,metalnessMap:tr,roughness:1,metalness:1,envMap:env||null,envMapIntensity:.55,vertexColors:true,side:THREE.DoubleSide});
+  const RT=await Promise.all(SZ.map((_,i)=>Promise.all([tex('r'+i+'.webp',{wrap:1,an:AN}),tex('r'+i+'_g.webp',{wrap:1,data:1}),tex('r'+i+'_n.webp',{wrap:1,data:1}).catch(()=>null)])));let s=0;
+  J.roof.forEach((m,k)=>{const s0=s;s+=m;if(!m)return;const[tm,tr,tn]=RT[k],[su,sv]=SZ[k];
+   const mat=new THREE.MeshStandardMaterial({map:tm,roughnessMap:tr,metalnessMap:tr,normalMap:tn,roughness:1,metalness:1,envMap:env||null,envMapIntensity:.55,vertexColors:true,side:THREE.DoubleSide});
    // large soft stains break up the repetition
    mat.onBeforeCompile=q=>{q.uniforms.dm={value:c.noise};q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <fog_vertex>','#include <fog_vertex>\nvW=(modelMatrix*vec4(position,1.0)).xz;');q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;uniform sampler2D dm;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=0.80+0.22*texture2D(dm,vW/57.0).g+0.18*texture2D(dm,vW/23.0).b;')};mat.customProgramCacheKey=()=>'roof';
    for(const Q of tiles(m,rx,rz,s0)){const L=Q.length*3,p=new Float32Array(L*3),nn=new Float32Array(L*3),u=new Float32Array(L*2),col=new Float32Array(L*3),K=new THREE.Color();

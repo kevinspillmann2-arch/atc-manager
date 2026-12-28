@@ -3,7 +3,9 @@ import{NodeIO}from'@gltf-transform/core';import{ALL_EXTENSIONS,EXTTextureWebP}fr
 const[,,a,b]=process.argv;await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder});const d=await io.read(a),R=d.getRoot(),cnt={};
 const TX={},WANT={},px=(t,u,v)=>{const x=Math.min(t.w-1,Math.max(0,Math.floor(u*t.w))),y=Math.min(t.h-1,Math.max(0,Math.floor(v*t.h))),i=(y*t.w+x)*t.c;return[t.d[i],t.d[i+1],t.d[i+2]]};
-for(const t of R.listTextures()){const orm=/orm/.test(t.getName()||t.getURI()),{data,info}=await sharp(t.getImage()).removeAlpha().raw().toBuffer({resolveWithObject:true});TX[orm?'orm':'farbe']={d:data,w:info.width,h:info.height,c:info.channels};t.setImage(await sharp(t.getImage()).webp({quality:orm?62:76}).toBuffer()).setMimeType('image/webp')}d.createExtension(EXTTextureWebP).setRequired(true);
+for(const t of R.listTextures()){const nn=t.getName()||t.getURI(),nrm=/normal/.test(nn),orm=/orm/.test(nn),{data,info}=await sharp(t.getImage()).removeAlpha().raw().toBuffer({resolveWithObject:true});TX[nrm?'normal':orm?'orm':'farbe']={d:data,w:info.width,h:info.height,c:info.channels};if(nrm){// faces that point inwards were baked upside down
+  for(let i=0;i<data.length;i+=info.channels)if(data[i+2]<128)for(let k=0;k<3;k++)data[i+k]=255-data[i+k]}
+ t.setImage(await(nrm?sharp(data,{raw:{width:info.width,height:info.height,channels:info.channels}}).resize(Math.min(1024,info.width)):sharp(t.getImage())).webp({quality:nrm?80:orm?62:76}).toBuffer()).setMimeType('image/webp')}d.createExtension(EXTTextureWebP).setRequired(true);
 await d.transform(weld());const S=R.listScenes()[0];
 for(const n of [...R.listNodes()]){const m=n.getMesh();if(!m)continue;const N=n.getName(),glas=N.endsWith('_glas'),P=m.listPrimitives()[0],q=()=>P.getIndices().getCount()/3|0;const n0=q();
  if(glas)continue;

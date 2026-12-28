@@ -13,14 +13,16 @@ function merge(list){let n=0;for(const g of list)n+=g.attributes.position.count;
  const m=new THREE.BufferGeometry();m.setAttribute('position',new THREE.BufferAttribute(P,3));m.setAttribute('normal',new THREE.BufferAttribute(N,3));m.setAttribute('color',new THREE.BufferAttribute(C,3));m.computeBoundingSphere();return m}
 const M4=()=>new THREE.Matrix4();
 function mat(px,py,pz,rx=0,ry=0,rz=0,sx=1,sy=1,sz=1){return M4().compose(new THREE.Vector3(px,py,pz),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ')),new THREE.Vector3(sx,sy,sz))}
-function glowTex(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.2,'rgba(255,255,255,.85)');g.addColorStop(.5,'rgba(255,255,255,.25)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);return t}
+function glowTex(){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.12,'rgba(255,255,255,.72)');g.addColorStop(.28,'rgba(255,255,255,.26)');g.addColorStop(.55,'rgba(255,255,255,.07)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);return t}
 
 // ---------- the 3D view ----------
 window.View3D={create(api,host){
  if(THREE.ColorManagement)THREE.ColorManagement.legacyMode=false;
  const W=()=>host.clientWidth,H=()=>host.clientHeight;
  const renderer=new THREE.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true,powerPreference:'high-performance'});
- const PR_MAX=Math.min(devicePixelRatio||1,1.5);let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(W(),H());renderer.outputEncoding=THREE.sRGBEncoding;
+ // picture quality: ultra, hoch and mittel use the pipeline in grafik.js, niedrig draws directly
+ const GX=window.Grafik,WEAK=/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)||(navigator.deviceMemory||8)<8;let want=api.gfx?api.gfx():'auto',tier=want==='auto'?(WEAK?'niedrig':(api.gfxLast&&api.gfxLast())||'hoch'):want;if(!GX)tier='niedrig';
+ let PR_MAX=Math.min(devicePixelRatio||1,GX&&GX.LEVEL[tier]?GX.LEVEL[tier].pr:1.5);let PR=PR_MAX;renderer.setPixelRatio(PR);renderer.setSize(W(),H());renderer.outputEncoding=THREE.sRGBEncoding;
  renderer.shadowMap.enabled=true;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
  const cv=renderer.domElement;cv.style.cssText='position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block';host.appendChild(cv);
@@ -28,16 +30,18 @@ window.View3D={create(api,host){
  const SKY=0xbcd3e8;scene.background=new THREE.Color(SKY);scene.fog=new THREE.Fog(0xc6d6e4,5000,42000);
  const camera=new THREE.PerspectiveCamera(50,W()/H(),0.5,90000);
  // lights: low December sun from the south-south-west
- scene.add(new THREE.HemisphereLight(0xd8e8ff,0x6f7d52,0.62));
+ const hemi=new THREE.HemisphereLight(0xd8e8ff,0x6f7d52,0.62);scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xfff1dc,1.55);const sunDir=new THREE.Vector3(-Math.sin(200*D2R)*Math.cos(22*D2R),Math.sin(22*D2R),Math.cos(200*D2R)*Math.cos(22*D2R)).normalize();
  // sun azimuth 200° (SSW): direction toward sun in world (x east, z south)
  sunDir.set(Math.sin(200*D2R)*Math.cos(22*D2R),Math.sin(22*D2R),-Math.cos(200*D2R)*Math.cos(22*D2R)).normalize();
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-420;sc.right=420;sc.top=420;sc.bottom=-420;sc.near=10;sc.far=3000;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.6;
  scene.add(sun);scene.add(sun.target);
+ const sun2=new THREE.DirectionalLight(0xffffff,0);sun2.castShadow=true;sun2.visible=false;sun2.shadow.mapSize.set(2048,2048);sun2.shadow.bias=-0.0008;sun2.shadow.normalBias=2.4;sun2.shadow.autoUpdate=false;{const s2=sun2.shadow.camera;s2.left=s2.bottom=-2600;s2.right=s2.top=2600;s2.near=10;s2.far=9000}scene.add(sun2);scene.add(sun2.target);const far2={x:1e9,z:0,n:0};
  // sky dome gradient
  {const g=new THREE.SphereGeometry(80000,32,16);const c=[];const p=g.attributes.position;const top=new THREE.Color(0x6f9fd6),hor=new THREE.Color(0xd3e1ec);for(let i=0;i<p.count;i++){const y=p.getY(i)/80000;const t=clamp(y*2.2,0,1);const col=hor.clone().lerp(top,t);c.push(col.r,col.g,col.b)}g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));m.renderOrder=-1;scene.add(m)}
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.BackSide,fog:false,depthWrite:false}));m.renderOrder=-1;scene.add(m);scene.userData.dome=m}
  const ready={ground:false};let towerG=null,alive=true;
+ let HB=GX&&GX.LEVEL[tier]?3:1;// lamps are brighter than white, so that they bloom
  const glow=glowTex();
  const status=t=>api.status&&api.status(t);
 
@@ -261,7 +265,7 @@ window.View3D={create(api,host){
    for(const f of p.flaps.concat(p.spoils)){const c=f.geo.clone();c.applyMatrix4(mat(f.pos[0],f.pos[1],f.pos[2]));list.push(c)}}
   const g=merge(list);CACHE[k]={geo:g,parts:p};return CACHE[k]}
  const AC3=new Map();
- function makeSprite(color,size){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.scale.set(size,size,1);return s}
+ function makeSprite(color,size){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glow,color,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));s.material.color.multiplyScalar(Math.sqrt(HB));s.scale.set(size,size,1);return s}
  function build3(a){const liv=livFor(a),col=liv.tail;const glb=window.ACGLB&&ACGLB.make(a.type,liv,a.al.c,a.act);if(glb)return build3glb(a,liv,glb);if(window.ACGLB)ACGLB.want(a.type,()=>{if(alive)for(const[b,o]of[...AC3])if(b.type===a.type){scene.remove(o.root);AC3.delete(b)}});const hi=staticGeo(a.type,liv,!a.act,false,a.al.c),lo=staticGeo(a.type,liv,true,true,a.al.c);const p=hi.parts,I=p.info;
   const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);
   let mesh;
@@ -271,8 +275,14 @@ window.View3D={create(api,host){
   if(a.act)addDetail(o,p,col);
   scene.add(root);AC3.set(a,o);return o}
  // Blender model (aircraft-glb.js): near and far version look alike, a light copy casts the shadow
+ // distant aircraft: equal parts with an equal look are drawn together in one go (instancing)
+ const PG={},PMt={},SG={},SMt={};let pool=null,poolS=null;
+ const look=m=>[m.type,m.color?m.color.getHexString():'',m.map?m.map.uuid:'',m.normalMap?m.normalMap.uuid:'',m.roughnessMap?m.roughnessMap.uuid:'',m.roughness,m.metalness,m.envMapIntensity,m.opacity,m.transparent,m.side,m.vertexColors].join('|');
+ function drawFar(){if(!window.Boden3D||!Boden3D.Fleet)return;if(!pool){pool=new Boden3D.Fleet(scene,PG,PMt,false);poolS=new Boden3D.Fleet(scene,SG,SMt,true)}pool.begin();poolS.begin();
+  for(const o of AC3.values()){if(!o.glb||!o.isFar)continue;o.root.updateMatrixWorld(true);for(const m of o.far.children){const k=m.userData.pk||(m.userData.pk=m.geometry.uuid+look(m.material));if(!PG[k]){PG[k]=m.geometry;PMt[k]=m.material}pool.add(k,m.matrixWorld)}const h=o.sh,k=h.geometry.uuid;if(!SG[k]){SG[k]=h.geometry;SMt[k]=h.material}poolS.add(k,h.matrixWorld)}
+  pool.end();poolS.end()}
  function build3glb(a,liv,glb){const I=AC3D.build(a.type,liv,true).info;const root=new THREE.Group(),pitch=new THREE.Group(),body=new THREE.Group();root.add(pitch);pitch.add(body);body.add(glb.mesh,glb.far,glb.shadow);glb.far.visible=false;
-  const o={a,root,pitch,body,mesh:glb.mesh,far:glb.far,glb:true,detailed:false,I,H:a.h,steer:0,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
+  const o={a,root,pitch,body,mesh:glb.mesh,far:glb.far,sh:glb.shadow,isFar:false,glb:true,detailed:false,I,H:a.h,steer:0,st:{gear:1,flap:0,spoil:0,pitch:0,bank:0}};
   if(a.act){o.detailed=true;o.gears=glb.gears;o.flaps=glb.flaps;o.spoils=glb.spoils;o.bay=glb.bay;o.wheels=glb.wheels;o.steerG=glb.steer;if(o.bay)body.add(o.bay);for(const q of[...o.gears,...o.flaps,...o.spoils])body.add(q.G);addLights(o)}
   scene.add(root);AC3.set(a,o);return o}
  function addDetail(o,p,col){o.detailed=true;
@@ -357,8 +367,8 @@ window.View3D={create(api,host){
    const nod=o.glb&&!air?clamp(-(o.acc||0)*.42,-.7,.7):0;
    const alt=a.alt*0.3048;o.root.position.set(a.x,alt,a.y);o.root.rotation.set(0,-hd*D2R,0);
    const pz=o.I.gearMainZ;o.pitch.position.set(0,0,pz);o.body.position.set(0,0,-pz);o.pitch.rotation.set((S.pitch-nod*-1)*D2R,0,S.bank*D2R,'YXZ');
-   if(o.glb){const D=camera.position.distanceTo(o.root.position)/(50/camera.fov),f=D>(o.far.visible?165:180)+T.L*2.6;o.mesh.visible=!f;o.far.visible=f}
-   if(o.detailed){const far=o.glb?o.far.visible:camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}if(o.bay)o.bay.visible=g>0.02;
+   if(o.glb){const D=camera.position.distanceTo(o.root.position)/(50/camera.fov),f=D>(o.isFar?165:180)+T.L*2.6;o.mesh.visible=!f;o.isFar=f;o.sh.visible=!f}
+   if(o.detailed){const far=o.glb?o.isFar:camera.position.distanceTo(o.root.position)>140+T.L*2.5;if(o.mesh.userData.lo){o.mesh.visible=!far;o.mesh.userData.lo.visible=far}for(const f of o.flaps)f.G.visible=!far;for(const f of o.spoils)f.G.visible=!far;const g=S.gear;for(const q of o.gears){q.G.rotation[q.axis]=q.dir*(1-g)*Math.PI/2;q.G.visible=g>0.02}if(o.bay)o.bay.visible=g>0.02;
     for(const f of o.flaps)f.G.quaternion.setFromAxisAngle(f.axis,S.flap*D2R);for(const f of o.spoils)f.G.quaternion.setFromAxisAngle(f.axis,-S.spoil*45*D2R);
     const on=a.act&&st!=='parked'&&st!=='atStand';const L=o.L,tt=t+a.id*0.37;
     L.navL.visible=L.navR.visible=on;L.bcnT.visible=L.bcnB.visible=on&&(tt%1)<0.12;
@@ -399,7 +409,9 @@ window.View3D={create(api,host){
   camera.updateProjectionMatrix();
   const f=new THREE.Vector3();camera.getWorldDirection(f);const tgt=C.mode==='tower'?camera.position.clone().add(f.multiplyScalar(500)):new THREE.Vector3(C.tx,0,C.ty);tgt.y=0;
   sun.target.position.copy(tgt);sun.position.copy(tgt).add(sunDir.clone().multiplyScalar(1500));
-  const span=C.mode==='tower'?520:clamp(C.dist*0.6,150,900);sc.left=-span;sc.right=span;sc.top=span;sc.bottom=-span;sc.updateProjectionMatrix()}
+  const span=C.mode==='tower'?520:clamp(C.dist*0.6,150,900);sc.left=-span;sc.right=span;sc.top=span;sc.bottom=-span;sc.updateProjectionMatrix();
+  // the wide map covers 5 km and is only redrawn when the view has moved on, or now and then for the moving aircraft
+  if(sun2.visible&&(Math.hypot(tgt.x-far2.x,tgt.z-far2.z)>420||++far2.n>90)){far2.n=0;far2.x=tgt.x;far2.z=tgt.z;sun2.target.position.set(tgt.x,0,tgt.z);sun2.position.copy(sun2.target.position).add(sunDir.clone().multiplyScalar(4500));sun2.shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true}}
  // input
  const ptr=new Map();let drag=null,pinch=null,moved=0;
  cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);moved=0;if(ptr.size===2){const[a,b]=[...ptr.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),fov:C.fov,dist:C.dist}}else drag={x:e.clientX,y:e.clientY,btn:e.button,shift:e.shiftKey,yaw:C.yaw,pitch:C.pitch,oyaw:C.oyaw,opitch:C.opitch,tx:C.tx,ty:C.ty}});
@@ -413,6 +425,17 @@ window.View3D={create(api,host){
  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('contextmenu',e=>e.preventDefault());
  cv.addEventListener('wheel',e=>{e.preventDefault();const f=Math.exp(e.deltaY*0.0012);if(C.mode==='tower')C.fov=clamp(C.fov*f,6,75);else C.dist=clamp(C.dist*f,40,30000)},{passive:false});
  function pick(px,py){const v=new THREE.Vector3();let best=null,bd=40;for(const a of api.AC()){if(!a.act)continue;v.set(a.x,a.alt*0.3048+a.T.fw,a.y).project(camera);if(v.z>1)continue;const sx=(v.x+1)/2*W(),sy=(1-v.y)/2*H();const d=Math.hypot(sx-px,sy-py);if(d<bd){bd=d;best=a}}api.select(best)}
+ // ---------- picture pipeline, weather and particles ----------
+ const WX=GX?GX.weather():null,PT=GX?GX.particles(scene):null;let post=null,postBusy=false;if(WX)WX.set(api.weather?api.weather():'schoen');
+ const FOG0=scene.fog.color.clone(),FOGG=new THREE.Color(0x9aa2a8),SUN0=sun.color.clone(),SUNG=new THREE.Color(0xdfe6ee);
+ async function setTier(k){if(postBusy||!alive)return;postBusy=true;tier=k;try{const old=post;const p=GX&&GX.LEVEL[k]?await GX.create({renderer,scene,camera,sunDir,noise:noiseTex,level:k}):null;if(!alive){p&&p.dispose();return}post=p;old&&old.dispose();HB=post?3:1;
+   const m=post?post.L.shadow:2048;if(sun.shadow.mapSize.x!==m){sun.shadow.mapSize.set(m,m);sun.shadow.map&&sun.shadow.map.dispose();sun.shadow.map=null}sun2.visible=!!post;far2.x=1e9;renderer.toneMapping=post?THREE.NoToneMapping:THREE.ACESFilmicToneMapping;renderer.shadowMap.needsUpdate=true;
+   lmat.color.setScalar(HB);rpts.material.color.setScalar(HB);PR_MAX=Math.min(devicePixelRatio||1,post?post.L.pr:1.5);PR=PR_MAX;FR.size=true;api.gfxNow&&api.gfxNow(post?k:'niedrig',want==='auto')}
+  catch(e){console.warn('Grafik',e);post=null;HB=1;sun2.visible=false;lmat.color.setScalar(1);rpts.material.color.setScalar(1);renderer.toneMapping=THREE.ACESFilmicToneMapping;api.gfxNow&&api.gfxNow('niedrig',false)}finally{postBusy=false}}
+ function applyWeather(dt){if(!WX)return;if(api.gfx&&api.gfx()!==want&&!postBusy){want=api.gfx();setTier(want==='auto'?(WEAK?'niedrig':'hoch'):want)}
+  WX.step(api.weather?api.weather():'schoen',dt);const s=WX.s,g=Math.min(1,s.dark*1.5);sun.intensity=1.55*s.sun+.02;sun.color.copy(SUN0).lerp(SUNG,g);hemi.intensity=(.62+.62*(1-s.sun))*s.amb*(1-.35*s.dark)+s.flash*.9;
+  scene.fog.color.copy(FOG0).lerp(FOGG,g);/* without the pipeline the scene's own fog has to show bad weather */scene.fog.far=post?42000:Math.min(42000,3/(s.fog+7.2e-5));scene.fog.near=post?5000:scene.fog.far*.05;scene.background.copy(scene.fog.color);
+  const d=scene.userData.dome;d.visible=!post;d.material.color.setRGB(1-.22*g,1-.32*g,1-.4*g);const q=Math.min(1,s.dark+s.fog*300);lmat.opacity=.38+.55*q;if(post){lmat.color.setScalar(1+1.6*q);rpts.material.color.setScalar(1.5+1.5*q)}}
  // toolbar
  const bar=document.createElement('div');bar.style.cssText='position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:6px;z-index:3';
  const mk=(id,txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.dataset.m=id;b.style.cssText='min-height:36px;border-radius:9px;border:0;padding:0 12px;font:600 14px Barlow,sans-serif;background:#0d1512d9;color:#fff;cursor:pointer';b.onclick=fn;bar.appendChild(b);return b};
@@ -434,18 +457,18 @@ window.View3D={create(api,host){
   C.oyaw+=rot*70*dt*fast;C.opitch=clamp(C.opitch+tilt*35*dt,3,85);
   const v=Math.max(25,C.dist*0.9)*dt*fast,y=C.oyaw*D2R;// forward = from camera towards the target on the ground
   C.tx+=(-Math.sin(y)*f-Math.cos(y)*r)*v;C.ty+=(Math.cos(y)*f-Math.sin(y)*r)*v}
- const FR={n:0,acc:0,c:0};renderer.shadowMap.needsUpdate=true;
+ const FR={n:0,acc:0,c:0,skip:0};renderer.shadowMap.needsUpdate=true;if(GX&&GX.LEVEL[tier])setTier(tier);
  function frame(dt){if(!alive)return;if(FR.size){FR.size=false;renderer.setPixelRatio(PR);renderer.setSize(W(),H());camera.aspect=W()/H();camera.updateProjectionMatrix()}/* resizing clears the picture: only right before drawing */const t=performance.now()/1000;keyCam(Math.min(dt,0.1));
   for(const o of B3)updBridge(o);
-  updAircraft(dt,t);if(ground)ground.frame(dt*api.speed(),api.simT()+t*.05,AC3.values());
+  updAircraft(dt,t);drawFar();if(ground)ground.frame(dt*api.speed(),api.simT()+t*.05,AC3.values());
   // windsocks sway, PAPI colours, approach "rabbit"
   for(let i=0;i<socks.length;i++){const s=socks[i];s.rotation.z=Math.sin(t*1.3+i)*0.05;s.rotation.y=-(230*D2R)+Math.sin(t*0.7)*0.06}
-  for(const p of papis){const dx=camera.position.x-p.x,dz=camera.position.z-p.y;const ang=Math.atan2(camera.position.y,Math.hypot(dx,dz))/D2R;const th=[p.ang+0.5,p.ang+0.17,p.ang-0.17,p.ang-0.5];for(let k=0;k<4;k++)p.lights[k].material.color.setHex(ang>th[k]?0xffffff:0xff2a2a)}
+  for(const p of papis){const dx=camera.position.x-p.x,dz=camera.position.z-p.y;const ang=Math.atan2(camera.position.y,Math.hypot(dx,dz))/D2R;const th=[p.ang+0.5,p.ang+0.17,p.ang-0.17,p.ang-0.5];for(let k=0;k<4;k++)p.lights[k].material.color.setHex(ang>th[k]?0xffffff:0xff2a2a).multiplyScalar(Math.sqrt(HB)*.8)}
   const ph=(t*2)%1;rabbit.forEach((r,i)=>{const on=Math.abs(1-(r[3]-330)/600-ph)<0.04;rcol[i*3]=rcol[i*3+1]=rcol[i*3+2]=on?1:0});rg.attributes.color.needsUpdate=true;
   const s=api.sel();if(s&&s.act){ring.visible=true;ring.position.set(s.x,s.alt*0.3048+0.3,s.y);const r=s.T.S*0.62;ring.scale.set(r,1,r)}else ring.visible=false;
-  applyCamera();FR.n++;if(FR.n%2===0)renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);if(FR.n%2===0)updLabels();
+  applyCamera();applyWeather(Math.min(dt,.1));if(PT)PT.step(dt*Math.min(4,api.speed()),t,WX,camera,AC3.values(),AC3D.SPEC);FR.n++;if(FR.n%2===0)renderer.shadowMap.needsUpdate=true;if(post)post.render(WX,t);else renderer.render(scene,camera);if(FR.n%2===0)updLabels();
   // adaptive resolution: keep the frame rate up on slower machines
-  FR.acc+=dt;FR.c++;if(FR.acc>2){const fps=FR.c/FR.acc;FR.acc=0;FR.c=0;const low=fps<40;FR.lo=low?(FR.lo||0)+1:0;FR.hi=fps>58?(FR.hi||0)+1:0;const np=FR.lo>1?Math.max(0.7,PR-0.15):FR.hi>9?Math.min(PR_MAX,PR+0.1):PR;if(np!==PR)FR.lo=FR.hi=0;if(Math.abs(np-PR)>0.01){PR=np;FR.size=true}}}
- return{C,scene,camera,frame,destroy(){alive=false;removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',blur);ro.disconnect();renderer.dispose();cv.remove();labels.remove();bar.remove();hint.remove()},setMode};
+  FR.acc+=dt;FR.c++;if(FR.acc>2){const fps=FR.c/FR.acc;FR.acc=0;FR.c=0;const low=fps<40;FR.lo=low?(FR.lo||0)+1:0;FR.hi=fps>58?(FR.hi||0)+1:0;const np=FR.lo>1?Math.max(0.7,PR-0.15):FR.hi>9?Math.min(PR_MAX,PR+0.1):PR;if(np!==PR)FR.lo=FR.hi=0;if(want==='auto'&&post&&PR<=.71&&FR.lo>2&&fps<32){FR.lo=0;setTier(tier==='hoch'?'mittel':'niedrig')}if(Math.abs(np-PR)>0.01){PR=np;FR.size=true}}}
+ return{C,scene,camera,frame,get tier(){return post?tier:'niedrig'},wx:WX,parts:PT,get post(){return post},renderer,AC3:()=>AC3.values(),destroy(){alive=false;post&&post.dispose();PT&&PT.dispose();removeEventListener('keydown',kd);removeEventListener('keyup',ku);removeEventListener('blur',blur);ro.disconnect();renderer.dispose();cv.remove();labels.remove();bar.remove();hint.remove()},setMode};
 }};
 })();
