@@ -11,14 +11,14 @@ const RWS=[[-803.8,-98.6,5.9,2504.3],[-1006.5,-2773.1,47.2,0],[-917.3,-1959.7,64
 // meadow: base tone with dry patches, clover and mowing stripes; the ground and the blades of grass share it
 const WIESE=`vec2 wr(vec2 p){return vec2(p.x*0.8-p.y*0.6,p.x*0.6+p.y*0.8);}
  vec3 wiese(vec2 p){vec3 t=texture2D(tTon,vec2((p.x+2600.0)/5900.0,(p.y+4000.0)/7000.0)).rgb;t=mix(vec3(dot(t,vec3(0.33))),t,1.12)*1.30;vec2 r=wr(p);float a=texture2D(dm,p/43.0).g,b=texture2D(dm,p/310.0).b,c=texture2D(dm,r/137.0).g,e=texture2D(dm,r/13.0).g,l=dot(t,vec3(0.3,0.55,0.15));
-  t=mix(t,l*vec3(1.42,1.13,0.55),0.62*smoothstep(0.46,0.72,c*0.55+a*0.25+e*0.2));t*=mix(vec3(1.0),vec3(0.66,0.80,0.66),0.75*smoothstep(0.54,0.68,e*0.7+b*0.3));
+  t=mix(t,l*vec3(1.27,1.13,0.60),0.62*smoothstep(0.46,0.72,c*0.55+a*0.25+e*0.2));t*=mix(vec3(1.0),vec3(0.66,0.80,0.66),0.75*smoothstep(0.54,0.68,e*0.7+b*0.3));
   t*=vec3(1.06,0.86,0.74);
-  // daisies and yarrow in loose patches
-  float fl=length(fwidth(p));if(fl<0.12){vec2 k=floor(p*7.0),f=p*7.0-k;float z=fract(sin(dot(k,vec2(127.1,311.7)))*43758.5),pa=smoothstep(0.50,0.66,texture2D(dm,r/27.0).g);t=mix(t,vec3(0.62,0.62,0.55),step(1.0-0.085*pa,z)*(1.0-smoothstep(0.10,0.22+fl*4.0,length(f-0.3-0.4*fract(z*91.0))))*(1.0-smoothstep(0.03,0.12,fl)));}
   float mow=smoothstep(-0.2,0.2,sin(r.x*0.42+a*0.5));return t*(0.72+0.32*a+0.20*b)*(1.0+(mow-0.5)*0.075);}`;
 const GLSL=`varying vec3 vP;varying vec4 vU;uniform sampler2D dm,tMask,tTon,tAbn,tA,tB,tG,tE,nA,nB,nG,nE;uniform vec4 uR[3];const float ME=0.2158;vec3 gN=vec3(0.0);\n#if __VERSION__>=300\n#define texGrad textureGrad\n#else\n#define texGrad(t,u,x,y) texture2D(t,u)\n#endif
  float h21(vec2 p){p=fract(p*vec2(0.1031,0.1130));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
  vec2 ro(vec2 p){return vec2(p.x*0.8-p.y*0.6,p.x*0.6+p.y*0.8);}
+ // daisies and yarrow in loose patches
+ vec3 blumen(vec2 p,vec3 t){vec2 r=ro(p);float fl=length(fwidth(p));if(fl<0.12){vec2 k=floor(p*7.0),f=p*7.0-k;float z=fract(sin(dot(k,vec2(127.1,311.7)))*43758.5),pa=smoothstep(0.50,0.66,texture2D(dm,r/27.0).g);t=mix(t,vec3(0.62,0.62,0.55),step(1.0-0.085*pa,z)*(1.0-smoothstep(0.10,0.22+fl*4.0,length(f-0.3-0.4*fract(z*91.0))))*(1.0-smoothstep(0.03,0.12,fl)));}return t;}
  vec3 dn(sampler2D t,vec2 uv){vec3 n=texture2D(t,uv).xyz*2.0-1.0;return vec3(n.x,0.0,n.y);}
  float rubber(vec2 p){float r=0.0;for(int i=0;i<3;i++){vec4 q=uR[i];float a=q.z,s=sin(a),k=cos(a);vec2 d=p-q.xy;float u=d.x*k+d.y*s,v=-d.x*s+d.y*k;if(u<0.0||u>q.w||abs(v)>24.0)continue;
    float e=min(u,q.w-u),z=smoothstep(180.0,360.0,e)*(1.0-smoothstep(620.0,1150.0,e)),l=exp(-pow((abs(v)-3.9)/2.0,2.0))+0.55*exp(-pow(v/8.0,2.0));
@@ -43,7 +43,7 @@ function Boden({mesh,part,fb,c,T}){const N=!!T.nA,h=new Uint32Array(fb,0,1)[0],J
     .replace('#include <logdepthbuf_fragment>','#include <logdepthbuf_fragment>'+(m.userData.rang?`\n#if defined(USE_LOGDEPTHBUF)&&defined(USE_LOGDEPTHBUF_EXT)\ngl_FragDepthEXT-=${(m.userData.rang*5e-5).toFixed(6)};\n#endif`:''))
     .replace('#include <normal_fragment_maps>',(m.userData.flat?'normal=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz);\n':'')+'#ifdef NM\nnormal=normalize(normal+(viewMatrix*vec4(gN,0.0)).xyz);\n#endif').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>'+(m.userData.matt?'\nmaterial.specularColor*=0.2;material.specularF90=0.12;':''))};m.customProgramCacheKey=()=>body+vert+N+(m.userData.rang||0)+!!m.userData.flat+!!m.userData.matt;return m};
  // ---- terrain: grass, fields, forest floor, roads and yards
- const land=material(`vec2 q=vec2((p.x+2600.0)/5900.0,(p.y+4000.0)/7000.0);vec3 m=texture2D(tMask,q).rgb,t=wiese(p);float n1=texture2D(dm,p/9.0).r,n2=texture2D(dm,p/43.0).g,n3=texture2D(dm,p/310.0).b;
+ const land=material(`vec2 q=vec2((p.x+2600.0)/5900.0,(p.y+4000.0)/7000.0);vec3 m=texture2D(tMask,q).rgb,t=blumen(p,wiese(p));float n1=texture2D(dm,p/9.0).r,n2=texture2D(dm,p/43.0).g,n3=texture2D(dm,p/310.0).b;
    float d=(m.r-0.5)*20.0+(n1-0.5)*0.5,aa=max(fwidth(d),0.12),hd=smoothstep(-aa,aa,d);float L=length(fwidth(p)),far=smoothstep(0.02,0.35,L);
    vec3 g1=texture2D(tG,p/5.0).rgb/ME,g2=texture2D(tG,ro(p)/21.0).rgb/ME;
    vec3 g=t*mix(g1,vec3(1.0),0.25+0.45*far)*mix(vec3(1.0),g2,0.55);
@@ -200,7 +200,7 @@ async function create(c){if(typeof DecompressionStream==='undefined')throw new E
    const o=mesh(g,mat,c.big,0);o.customDepthMaterial=dep;o.name='baum'}}
  // ---- lamps: floodlight masts on the aprons, street lamps along the houses
  {const L=[],P=[],C=[],M=[],seen=new Set(),far=(x,z,d)=>{const i=Math.round(x/d),j=Math.round(z/d);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if(seen.has(d+':'+(i+a)+','+(j+b)))return false;seen.add(d+':'+i+','+j);return true};
-  for(const s of c.stands||[]){const a=s.h*Math.PI/180,f=s.sz>'C'?44:30,[x,z]=[[f,0],[f,24],[f,-24],[f+12,0],[f+12,30],[f+12,-30],[0,38],[0,-38],[-f,32],[-f,-32]].map(([u,v])=>[s.p[0]+Math.sin(a)*u+Math.cos(a)*v,s.p[1]-Math.cos(a)*u+Math.sin(a)*v]).find(q=>!c.clear||c.clear(...q))||[NaN,0];L.push([s.p[0]+Math.sin(a)*6,s.p[1]-Math.cos(a)*6,s.sz>'C'?95:78,[1,.80,.52],.18]);if(x===x&&far(x,z,38)){M.push([x,z,s.h]);for(const k of[-1,0,1]){P.push(x+Math.cos(a)*k*1.1,24.2,z+Math.sin(a)*k*1.1);C.push(1,.93,.80)}}}
+  for(const s of c.stands||[]){const a=s.h*Math.PI/180,f=s.sz>'C'?44:30,[x,z]=[[f,0],[f,24],[f,-24],[f+12,0],[f+12,30],[f+12,-30],[0,38],[0,-38],[-f,32],[-f,-32]].map(([u,v])=>[s.p[0]+Math.sin(a)*u+Math.cos(a)*v,s.p[1]-Math.cos(a)*u+Math.sin(a)*v]).find(q=>!c.clear||c.clear(...q))||[NaN,0];L.push([s.p[0]+Math.sin(a)*6,s.p[1]-Math.cos(a)*6,s.sz>'C'?95:78,[1,.64,.30],.21]);if(x===x&&far(x,z,38)){M.push([x,z,s.h]);for(const k of[-1,0,1]){P.push(x+Math.cos(a)*k*1.1,24.2,z+Math.sin(a)*k*1.1);C.push(1,.93,.80)}}}
   let q=0;J.cls.forEach((m,k)=>{const s=q;q+=m;if(!(k&1)&&k!==16)return;for(let t=s;t<s+m;t+=3){const v=t*3,x=ax[v]/8,z=az[v]/8,x2=ax[v+1]/8,z2=az[v+1]/8,l=Math.hypot(x2-x,z2-z);if(l<3)continue;const y=Math.min(ay[v],ay[v+1],ay[v+2])/16,X=(x+x2)/2+(z2-z)/l*8,Z=(z+z2)/2-(x2-x)/l*8;if(!far(X,Z,34))continue;const w=(t*37%10)<4;L.push([X,Z,24,w?[1,.62,.28]:[1,.86,.66],.34]);P.push(X,y+6.5,Z);C.push(...(w?[1,.55,.2]:[1,.82,.58]))}});
   Licht.lampen(L);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));group.userData.lampen=g;
   const pole=new THREE.CylinderGeometry(.16,.30,24,8).toNonIndexed(),head=new THREE.BoxGeometry(3.4,.5,.6).toNonIndexed(),mm=new THREE.MeshStandardMaterial({color:0x8a8f92,roughness:.6,metalness:.4,envMap:env||null,envMapIntensity:.5});pole.translate(0,12,0);head.translate(0,24.1,0);

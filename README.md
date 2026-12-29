@@ -27,6 +27,8 @@ Das Spiel startet in 3D: Tower-Sicht aus der Kanzel (Fernglas-Zoom mit dem Mausr
 
 Unter **Einstellungen → Grafik** gibt es Ultra, Hoch, Mittel und Niedrig (ohne Effekte). *Automatisch* beginnt mit Hoch, auf Handys mit Niedrig, und geht eine Stufe zurück, wenn das Bild dauerhaft ruckelt. **Einstellungen → Auflösung** rechnet das Bild feiner als der Bildschirm (bis 200 %, höchstens rund 15 Millionen Bildpunkte). **Einstellungen → Wetter** wählt Schön, Wolkig, Regen, Gewitter, Nebel oder Wechselhaft. Das Wetter ändert Aussehen und ATIS, nicht den Verkehr.
 
+Glasfassaden rechnet `glas` in `licht.js`: Hinter jeder Scheibe liegt ein Raum mit Decke, Lampen, Möbeln und Storen, das Glas spiegelt den Himmel, unten liegt an den Docks ein Vorfeldgeschoss mit Toren und Türen. Das Airside Center (blaues Glas, Lamellen, Schriftzug, silberne Dachkante) und das grüne Dock E sind nach Fotos gestaltet. Handys und die einfache Ansicht behalten die gemalten Fenster.
+
 Der Boden kommt ohne Luftbild aus: `airport3d.js` rechnet Wiesen mit trockenen Stellen, Klee und Mähspuren und einen gebrauchten Belag mit Flickstellen, Flecken, Reifenspuren und bewachsenen Fugen. Rund um die Kamera stehen einzelne Grashalme, die sich im Wind bewegen (ab Stufe Mittel, nicht auf Handys).
 
 Die Fenster sind echte Öffnungen mit durchsichtigem Glas (`scheibe` in `licht.js`). Dahinter liegen Cockpit mit Piloten und Kabine mit Sitzen (`tools/blender/innen.py`); aus der Ferne zeigt das Spiel eine geschlossene, leichte Fassung. Die Instrumente der Bodenfahrzeuge baut `fahrzeuge3d.js`.
