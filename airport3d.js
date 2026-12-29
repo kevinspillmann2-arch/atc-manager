@@ -149,6 +149,10 @@ async function create(c){if(typeof DecompressionStream==='undefined')throw new E
    const h=Math.hypot(x,z)||1,tx=z/h,tz=-x/h,b=ti[Q[t]],c3=house?PLASTER[b%8]:null,g=house?.9+.1*((b>>3)%8)/7:.93+.07*(b%16)/15;
    [A,B,C].forEach((V,i)=>{const o=(q+i)*3;p[o]=V[0];p[o+1]=V[1];p[o+2]=V[2];nn[o]=x;nn[o+1]=y;nn[o+2]=z;u[(q+i)*2]=(V[0]*tx+V[2]*tz)/f[1];u[(q+i)*2+1]=V[1]/f[2];col[o]=(c3?c3.r:1)*g;col[o+1]=(c3?c3.g:1)*g;col[o+2]=(c3?c3.b:1)*g})}
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.BufferAttribute(p,3));G.setAttribute('normal',new THREE.BufferAttribute(nn,3));G.setAttribute('uv',new THREE.BufferAttribute(u,2));G.setAttribute('color',new THREE.BufferAttribute(col,3));mesh(G,mat,1,1)}});
+ // ---- silver edge of its roof, follows the top of the curved wall
+ {const M=new Map();for(let t=0;t<nT;t++){const v=t*3;for(let i=0;i<3;i++){const x=ax[v+i]/8,y=ay[v+i]/16,z=az[v+i]/8;if(z<512||z>744||y<17||Math.abs(x-(957-(z-520)*.105))>3.2)continue;const k=Math.round(z);if(!M.has(k)||M.get(k)[1]<y)M.set(k,[x,y,z])}}
+  const Q=[...M.values()].sort((a,b)=>a[2]-b[2]);if(Q.length>5){const PR=[[.6,.35],[-1.9,.30],[-2.7,.05],[-3.0,-.45],[-2.7,-.95],[-1.9,-1.15],[.6,-1.0]],p=[],ix=[],m=PR.length;Q.forEach((q,i)=>{for(const[u,v]of PR)p.push(q[0]+u,q[1]+v,q[2]);if(i)for(let j=0;j<m-1;j++){const a=(i-1)*m+j,b=i*m+j;ix.push(a,b,a+1,a+1,b,b+1)}});
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();mesh(g,new THREE.MeshStandardMaterial({color:0xb4babf,roughness:.36,metalness:.75,envMap:env||null,envMapIntensity:.9,side:THREE.DoubleSide}),1,1).name='dachkante'}}
  // ---- the name on the Airside Center, letters stand clear of the glass and are lit after dark
  {const k=document.createElement('canvas');k.width=1024;k.height=160;const x=k.getContext('2d');x.clearRect(0,0,1024,160);x.fillStyle='#fff';x.font='700 124px Arial,Helvetica,sans-serif';x.textAlign='center';x.textBaseline='alphabetic';x.fillText('Flughafen Zürich',512,122,1010);const t=new THREE.CanvasTexture(k);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;
   const m=new THREE.MeshStandardMaterial({map:t,transparent:true,depthWrite:false,color:0xdfe4e8,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0,roughness:.5,metalness:.1,envMap:env||null,envMapIntensity:.5,side:THREE.DoubleSide});
@@ -156,11 +160,14 @@ async function create(c){if(typeof DecompressionStream==='undefined')throw new E
  // ---- roofs: gravel, green roof, membrane, bitumen, metal, clay tiles, solar field; [texture metres along, across]
  {const n=J.roof.reduce((a,b)=>a+b,0),N=n*3,rx=new Int16Array(rfb,0,N),ry=new Int16Array(rfb,N*2,N),rz=new Int16Array(rfb,N*4,N),an=new Uint8Array(rfb,N*6,n),cc=new Uint8Array(rfb,N*6+n,n*3),SZ=[[4.2,4.2],[6.5,6.5],[8,16],[6,10],[4.8,4.8],[4.8,5.4],[7,7]];
   const RT=await Promise.all(SZ.map((_,i)=>Promise.all([tex('r'+i+'.webp',{wrap:1,an:AN}),tex('r'+i+'_g.webp',{wrap:1,data:1}),tex('r'+i+'_n.webp',{wrap:1,data:1}).catch(()=>null)])));let s=0;
+  // the hall of the Airside Center has one single metal roof
+  const inAC=t=>{const X=(rx[t*3]+rx[t*3+1]+rx[t*3+2])/24,Z=(rz[t*3]+rz[t*3+1]+rz[t*3+2])/24,Y=Math.min(ry[t*3],ry[t*3+1],ry[t*3+2])/16;return X>925&&X<990&&Z>510&&Z<746&&Y>13.5&&!(X>972&&Y<20)},AC=[];for(let t=0;t<n;t++)if(inAC(t)){AC.push(t);an[t]=250;cc[t*3]=150;cc[t*3+1]=154;cc[t*3+2]=166}
+  const acS=new Set(AC);
   J.roof.forEach((m,k)=>{const s0=s;s+=m;if(!m)return;const[tm,tr,tn]=RT[k],[su,sv]=SZ[k];
    const mat=new THREE.MeshStandardMaterial({map:tm,roughnessMap:tr,metalnessMap:tr,normalMap:tn,roughness:1,metalness:1,envMap:env||null,envMapIntensity:.55,vertexColors:true,side:THREE.DoubleSide});
    // large soft stains break up the repetition
    mat.onBeforeCompile=q=>{q.uniforms.dm={value:c.noise};q.vertexShader=q.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <fog_vertex>','#include <fog_vertex>\nvW=(modelMatrix*vec4(position,1.0)).xz;');q.fragmentShader=q.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vW;uniform sampler2D dm;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=0.80+0.22*texture2D(dm,vW/57.0).g+0.18*texture2D(dm,vW/23.0).b;')};mat.customProgramCacheKey=()=>'roof';
-   for(const Q of tiles(m,rx,rz,s0)){const L=Q.length*3,p=new Float32Array(L*3),nn=new Float32Array(L*3),u=new Float32Array(L*2),col=new Float32Array(L*3),K=new THREE.Color();
+   for(let Q of[...tiles(m,rx,rz,s0),...(k===4&&AC.length?[AC]:[])]){if(Q!==AC)Q=Q.filter(t=>!acS.has(t));if(!Q.length)continue;const L=Q.length*3,p=new Float32Array(L*3),nn=new Float32Array(L*3),u=new Float32Array(L*2),col=new Float32Array(L*3),K=new THREE.Color();
     Q.forEach((t,w)=>{const P=[0,1,2].map(i=>[rx[t*3+i]/8,ry[t*3+i]/16,rz[t*3+i]/8]),[A,B,C]=P;let x=(B[1]-A[1])*(C[2]-A[2])-(B[2]-A[2])*(C[1]-A[1]),y=(B[2]-A[2])*(C[0]-A[0])-(B[0]-A[0])*(C[2]-A[2]),z=(B[0]-A[0])*(C[1]-A[1])-(B[1]-A[1])*(C[0]-A[0]);const l=Math.hypot(x,y,z)||1;x/=l;y/=l;z/=l;if(y<0){x=-x;y=-y;z=-z}
      // pitched roofs: texture runs down the slope; flat roofs: along the building
      let ux,uz;const h=Math.hypot(x,z);if(h>.05){ux=z/h;uz=-x/h}else{const a=an[t]/250*Math.PI/2;ux=Math.cos(a);uz=-Math.sin(a)}const vx=-uz,vz=ux,st=1/Math.max(.35,y);

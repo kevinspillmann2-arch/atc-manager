@@ -24,7 +24,7 @@ function reg(p,g,t,c,s=.80,a=-.10,flag){const h=.17*g.R,x0=g.L*s,w=p.text(t,x0,a
 const TY={BCS1:'B',BCS3:'C',A319:'V',A320:'U',A20N:'A',A321:'O',A21N:'P',B738:'K',E190:'V',E195:'E',E295:'X',CRJ9:'W',B763:'M',A333:'H',A343:'M',A359:'A',B77W:'G',B789:'F',A388:'G'};
 /* one entry per airline. body(p,g): g.L length, g.R radius, g.f0/f1 fin root; fin(p,f): f.h height, f.at(chord,height) point. Positions measured in the photos. */
 const NAVY='#05164d',A={
-SWR:{eng:'#f1f3f4',wl:'#c4161c',body(p,g){const s=/^BCS/.test(g.t)?6.45:g.L*.165;p.text('SWISS',s,-.22*g.R,.70*g.R,'#c4161c',{wd:/^BCS/.test(g.t)?5.95:Math.min(g.L*.155,8.2),st:5});reg(p,g,'HB-J'+'CNH'[g.t.charCodeAt(1)%3]+TY[g.t],'#26292c',.735)},
+SWR:{eng:'#f1f3f4',wl:'#c4161c',body(p,g){const s=/^BCS/.test(g.t)?6.45:g.L*.165;p.text('SWISS',s,-.22*g.R,.70*g.R,'#c4161c',{wd:/^BCS/.test(g.t)?5.95:Math.min(g.L*.155,8.2),st:5});reg(p,g,'HB-'+({BCS1:'JB',BCS3:'JC',A320:'IJ',A321:'IO',A20N:'JD',A21N:'JP',A333:'JH',A343:'JM',B77W:'JN',A359:'IF'}[g.t]||'JA')+TY[g.t],'#26292c',.735)},
  fin(p,f){p.band(.17,.875,'#c4161c');const[a,b]=f.at(.53,.49);cross(p,a,b,.19*f.h,'#fff')}},
 EDW:{eng:'#f1f3f4',wl:'#e2231a',body(p,g){const s=g.L,q=g.R*1.6,r=g.R,B='#1d3f97';p.path([[-1,-q*1.1],[s*.078,-q*1.1],[s*.096,-.91*r],[s*.120,-.58*r,s*.1465,-.23*r],[s*.166,.03*r,s*.191,.37*r],[s*.222,.80*r,s*.262,1.30*r],[s*.268,q],[-1,q]],'#e01f22');
   p.text('edelweiss',s*.212,-.05*r,1.02*r,B,{w:800,f:KANIT,cap:.735,wd:Math.min(s*.486,8.9*r)});p.text('Switzerland',s*.211,-.36*r,.17*r,'#c8323a',{it:1,w:400,f:SERIF,wd:s*.050});const a=s*.121,b=.63*r;bloom(p,a,b,.20*r);
