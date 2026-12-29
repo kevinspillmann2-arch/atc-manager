@@ -25,18 +25,18 @@ def glazing(cols, rows, mull, spandrel, tint, frame, dark=.55, blinds=.12):
     for i in range(cols+1): x = round(i*w); a[:, max(0, x-mull):x+mull] = frame; r[:, max(0, x-mull):x+mull] = .4; m[:, max(0, x-mull):x+mull] = .55; a[:, min(N-1, x+mull):min(N, x+mull+2)] *= .7
     return a+noise(40, 1.5)[..., None], r, m
 # 0 docks and airside centre: tall panes; 1 terminal and offices: ribbon windows in light cladding; 3 The Circle: dark fins
-save('f0', *glazing(8, 3, 4, 26, (74, 98, 112), (188, 194, 197)))
+save('f0', *glazing(8, 3, 4, 26, (74, 98, 112), (188, 194, 197), blinds=0))
 a = base((196, 197, 194)); r = np.full((N, N), .62); m = np.zeros((N, N))
 for j in range(3):
     y0 = int(j*N/3+95); y1 = y0+175
     for i in range(8):
         x0, x1 = i*128+5, i*128+123; t = np.array([58, 74, 84])*(1+rng.normal()*.12); a[y0:y1, x0:x1] = t*np.linspace(1.25, .8, y1-y0)[:, None, None]; r[y0:y1, x0:x1] = .10; m[y0:y1, x0:x1] = .8
-        if rng.random() < .3: b = y0+int(175*rng.uniform(.25, .9)); a[y0:b, x0:x1] = (186, 186, 180); r[y0:b, x0:x1] = .55; m[y0:b, x0:x1] = 0
+        if rng.random() < 0: b = y0+int(175*rng.uniform(.25, .9)); a[y0:b, x0:x1] = (186, 186, 180); r[y0:b, x0:x1] = .55; m[y0:b, x0:x1] = 0
     a[y0-9:y0] = (120, 126, 130); a[y1:y1+7] = (222, 223, 221); a[y1+7:y1+14] *= .72
 for i in range(4): a[:, i*256:i*256+3] *= .72
 for j in range(3): a[int(j*N/3)+20:int(j*N/3)+23] *= .75
 save('f1', a, r, m)
-save('f3', *glazing(20, 5, 5, 14, (46, 60, 70), (138, 143, 146), blinds=.05))
+save('f3', *glazing(20, 5, 5, 14, (46, 60, 70), (138, 143, 146), blinds=0))
 # 2 hangars: trapezoidal steel sheet; 4 logistics: sandwich panels, gates and dock levellers in the lowest strip
 s = np.abs(((X/16) % 1)-.5)*2; a = base((176, 183, 188), 2)*(.84+.22*np.clip(s*2.2-.5, 0, 1))[..., None]; a -= (gaussian_filter(rng.normal(size=(N, N)), (70, 1.5), mode='wrap')*60)[..., None].clip(0, 14); a[330:336] *= .7; a[670:676] *= .7; save('f2', a, np.full((N, N), .42), np.full((N, N), .55))
 a = base((203, 203, 198), 2); r = np.full((N, N), .55); m = np.full((N, N), .12)

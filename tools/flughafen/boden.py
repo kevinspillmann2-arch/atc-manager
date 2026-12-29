@@ -5,7 +5,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '../blender'))
 from aircraft import Obj, tube, loft, lathe
 M = {  # sRGB, roughness, metalness
- 'white':((236,238,238),.35,0),'grey':((150,155,158),.5,.1),'lgrey':((196,199,200),.45,.05),'dark':((38,41,44),.7,0),'black':((20,21,22),.8,0),'tyre':((26,26,27),.9,0),'hub':((165,168,170),.4,.7),
+ 'white':((236,238,238),.35,0),'bframe':((203,206,206),.42,.15),'bdark':((118,124,127),.5,.3),'glow':((255,250,238),0,0),'inner':((214,212,204),.01,0),'innerf':((92,94,98),.01,0),'grey':((150,155,158),.5,.1),'lgrey':((196,199,200),.45,.05),'dark':((38,41,44),.7,0),'black':((20,21,22),.8,0),'tyre':((26,26,27),.9,0),'hub':((165,168,170),.4,.7),
  'yellow':((232,178,18),.4,0),'orange':((226,92,22),.45,0),'red':((190,36,32),.4,0),'blue':((32,70,128),.4,0),'green':((56,68,60),.5,.1),'dgreen':((40,50,45),.55,.1),'gglass':((34,46,52),.1,.7),'glass':((26,34,40),.08,.75),
  'steel':((172,176,179),.35,.8),'chrome':((215,218,220),.15,1),'belt':((30,31,33),.85,0),'floor':((92,96,98),.8,.1),'conc':((158,154,146),.9,0),'concd':((136,133,126),.92,0),'panel':((132,127,120),.55,.15),'panel2':((116,112,106),.55,.15),
  'paver':((214,211,202),.9,0),'groof':((96,124,88),.9,0),'lamp':((255,246,214),.2,0),'rlamp':((210,20,16),.25,0),'amber':((255,160,20),.25,0),'canvas':((66,72,76),.95,0),'bag1':((36,38,44),.7,0),'bag2':((112,36,34),.7,0),'bag3':((40,62,104),.7,0),'bag4':((120,96,62),.75,0),'alu':((190,194,196),.38,.65),'hiviz':((236,226,40),.6,0),'wood':((142,112,78),.8,0)}
@@ -127,29 +127,32 @@ o = new('lotse')  # ground crew
 for m in (-1, 1): tube(o, (m*.10, 0, .05), (m*.09, 0, .85), .075, 'bag3', .095, n=8); tube(o, (m*.24, 0, 1.42), (m*.30, -.05, .90), .055, 'hiviz', .045, n=8); cb(o, (m*.1, -.06, .05), (.11, .28, .1), 'black', .03)
 lathe_z(o, 0, 0, [(.82, .15), (1.0, .17), (1.35, .20), (1.48, .13), (1.52, .06)], 'hiviz', 12, lambda i, j: 'lgrey' if i == 1 else 'hiviz'); lathe_z(o, 0, 0, [(1.50, .055), (1.58, .10), (1.68, .115), (1.76, .085), (1.80, .01)], 'bag4', 12)
 
-# ------------------------------------------------------------------ jet bridge (Zürich: dark green telescopic tunnels)
+# ------------------------------------------------------------------ jet bridge (Zürich: light frames, glazed sides with diagonal braces; the panes are parts of their own, drawn as real glass)
 def tunnel(o, w, h, mat, roof, glass):
     """module of length 1 along s, floor at z = 0"""
-    for m in (-1, 1): cb(o, (m*w/2, 0, h/2), (.10, 1.0, h), mat, .004)
-    cb(o, (0, 0, -.12), (w+.1, 1.0, .26), 'dgreen', .004); cb(o, (0, 0, h+.05), (w+.24, 1.0, .14), roof, .004)
+    for m in (-1, 1): cb(o, (m*w/2, 0, .20), (.10, 1.0, .40), mat, .004); cb(o, (m*w/2, 0, h-.14), (.10, 1.0, .28), mat, .004)
+    cb(o, (0, 0, -.12), (w+.1, 1.0, .26), 'bdark', .004); cb(o, (0, 0, h+.05), (w+.24, 1.0, .14), roof, .004)
+    cb(o, (0, 0, .03), (w-.12, 1.0, .03), 'innerf', .002); cb(o, (0, 0, h-.05), (w-.12, 1.0, .05), 'inner', .002); cb(o, (0, 0, h-.09), (.16, .55, .03), 'glow', .002)
     for m in (-1, 1):
-        cb(o, (m*(w/2+.055), 0, h*.56), (.03, .80, h*.42), 'glass', .004) if glass else [cb(o, (m*(w/2+.06), k, h*.5), (.05, .035, h*.96), 'dgreen', .004) for k in (-.375, -.125, .125, .375)]
-        cb(o, (m*(w/2+.06), .5, h/2), (.07, .035, h+.1), 'dgreen', .004); cb(o, (m*(w/2+.09), 0, .06), (.10, 1.0, .16), 'steel', .004); cb(o, (m*(w/2+.09), 0, h-.04), (.08, 1.0, .10), 'dgreen', .004)
-tunnel(new('gang'), 2.7, 2.75, 'green', 'lgrey', True); tunnel(new('tunnel_a'), 2.75, 2.85, 'green', 'grey', False); tunnel(new('tunnel_b'), 2.35, 2.45, 'green', 'grey', False)
+        None if glass else tube(o, (m*w/2, -.5, .42), (m*w/2, .5, h-.28), .045, mat, n=6)
+        cb(o, (m*w/2, .5, h/2), (.12, .03, h+.1), mat, .004); cb(o, (m*(w/2+.09), 0, .06), (.10, 1.0, .16), 'steel', .004); cb(o, (m*(w/2+.09), 0, h-.04), (.08, 1.0, .10), 'bdark', .004)
+    g = new(o.name+'_glas')
+    for m in (-1, 1): g.add(np.array([(m*w/2, -.5, .40), (m*w/2, .5, .40), (m*w/2, .5, h-.28), (m*w/2, -.5, h-.28)]), [(0, 1, 2, 3)], 'glass', outward=(m, 0, 0), flat=True)
+tunnel(new('gang'), 2.7, 2.75, 'bframe', 'lgrey', True); tunnel(new('tunnel_a'), 2.75, 2.85, 'bframe', 'grey', False); tunnel(new('tunnel_b'), 2.35, 2.45, 'bframe', 'grey', False)
 o = new('rotunde')  # pivot, floor of the tunnel at z = 0
-lathe_z(o, 0, 0, [(-.30, 2.25), (-.25, 2.35), (2.95, 2.35), (3.0, 2.45), (3.14, 2.45), (3.3, .004)], 'green', 28, lambda i, j: 'grey' if i > 2 else 'dgreen' if (j % 4 == 0 and i == 1) else 'green'); lathe_z(o, 0, 0, [(-.30, 2.25), (-.42, .7), (-.42, .02)], 'dgreen', 28)
+lathe_z(o, 0, 0, [(-.30, 2.25), (-.25, 2.35), (2.95, 2.35), (3.0, 2.45), (3.14, 2.45), (3.3, .004)], 'bframe', 28, lambda i, j: 'grey' if i > 2 else 'bdark' if (j % 4 == 0 and i == 1) else 'bframe'); lathe_z(o, 0, 0, [(-.30, 2.25), (-.42, .7), (-.42, .02)], 'bdark', 28)
 o = new('saeule')  # column below the pivot, height 1
 lathe_z(o, 0, 0, [(0, .62), (1, .62)], 'conc', 20)
 o = new('sockel'); lathe_z(o, 0, 0, [(0, 1.15), (.35, 1.15), (.42, 1.05), (.42, .5)], 'concd', 20); [tube(o, (1.75*math.sin(a), 1.75*math.cos(a), 0), (1.75*math.sin(a), 1.75*math.cos(a), 1.0), .10, 'yellow', n=8) for a in np.arange(4)*math.pi/2+.78]
 o = new('kabine')  # cab, floor at z = 0, opening towards -s
-cb(o, (0, .5, 1.4), (3.3, 2.6, 2.9), 'green', .10); cb(o, (0, .5, -.14), (3.4, 2.9, .28), 'dgreen', .04); cb(o, (0, .5, 2.95), (3.5, 2.8, .16), 'grey', .05)
+cb(o, (0, .5, 1.4), (3.3, 2.6, 2.9), 'bframe', .10); cb(o, (0, .5, -.14), (3.4, 2.9, .28), 'bdark', .04); cb(o, (0, .5, 2.95), (3.5, 2.8, .16), 'grey', .05)
 for m in (-1, 1): cb(o, (m*1.66, .1, 1.65), (.05, 1.3, 1.1), 'glass', .02)
 for k in range(5): f = k*.22; loft(o, [np.array([(-1.65-.04*(k % 2), -.82-f-d, -.05), (1.65+.04*(k % 2), -.82-f-d, -.05), (1.65+.04*(k % 2), -.82-f-d, 2.75), (.9, -.82-f-d, 3.02), (-.9, -.82-f-d, 3.02), (-1.65-.04*(k % 2), -.82-f-d, 2.75)]) for d in (0, .22)], 'canvas', flat=True)
 cb(o, (0, -1.98, 1.35), (3.0, .05, 2.7), 'black', .02); cb(o, (0, -2.0, .02), (3.3, .22, .20), 'black', .04); cb(o, (-1.35, 1.0, 3.2), (.5, .8, .4), 'lgrey', .05); tube(o, (1.3, -.6, 3.0), (1.3, -.6, 3.5), .03, 'steel', n=6); beacon(o, 1.3, .6, 3.03)
 rail(o, [(1.75, 1.8, 0), (2.65, 1.8, 0), (2.65, .6, 0), (1.75, .6, 0)], 1.05, 'yellow', 2); cb(o, (2.2, 1.2, -.04), (.9, 1.2, .07), 'floor', .01)
 o = new('bruecken_bein')  # telescopic leg pair, height 1
-for m in (-1, 1): cb(o, (m*1.72, 0, .5), (.42, .5, 1.0), 'green', .006); cb(o, (m*1.72, 0, .30), (.52, .6, .6), 'dgreen', .006)
-o = new('bruecken_fahrwerk'); cb(o, (0, 0, .95), (4.1, .62, .5), 'dgreen', .06); cb(o, (0, 0, .62), (1.9, 1.0, .36), 'dark', .05); [cb(o, (m*1.2, .45, .95), (.4, .4, .5), 'yellow', .04) for m in (-1, 1)]
+for m in (-1, 1): cb(o, (m*1.72, 0, .5), (.42, .5, 1.0), 'bframe', .006); cb(o, (m*1.72, 0, .30), (.52, .6, .6), 'bdark', .006)
+o = new('bruecken_fahrwerk'); cb(o, (0, 0, .95), (4.1, .62, .5), 'bdark', .06); cb(o, (0, 0, .62), (1.9, 1.0, .36), 'dark', .05); [cb(o, (m*1.2, .45, .95), (.4, .4, .5), 'yellow', .04) for m in (-1, 1)]
 for m in (-1, 1): wheel(o, m*.72, 0, .55, .42, m); wheel(o, m*.25, 0, .55, .3, m)
 cb(o, (0, -.55, .5), (2.2, .08, .35), 'yellow', .02); [cb(o, (x, -.595, .5), (.16, .02, .35), 'black', .004) for x in np.arange(-.9, 1, .36)]
 o = new('bruecken_treppe')  # service stairs from the cab to the apron, rise 1 / run 1
